@@ -1,0 +1,5303 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#050a12">
+
+    <title>安全開機之旅 2.0｜Trust Before Execution</title>
+
+    <style>
+        /* ==========================================================
+   01. DESIGN SYSTEM
+   ========================================================== */
+
+        :root {
+            color-scheme: dark;
+
+            --bg: #040912;
+            --panel: rgba(9, 21, 36, .91);
+            --panel2: #0b1b2d;
+            --line: rgba(126, 179, 218, .19);
+
+            --text: #e8f5ff;
+            --muted: #91aabf;
+
+            --cyan: #58e5ff;
+            --green: #60f7b1;
+            --red: #ff5673;
+            --gold: #ffcc80;
+            --violet: #bba0ff;
+
+            --mono: "SFMono-Regular", Consolas,
+                "Liberation Mono", monospace;
+
+            --sans: "PingFang TC", "Microsoft JhengHei",
+                "Noto Sans TC", system-ui, sans-serif;
+
+            --radius: 17px;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            background: var(--bg);
+            color: var(--text);
+            font-family: var(--sans);
+            overflow-x: hidden;
+            min-height: 100vh;
+        }
+
+        button,
+        select {
+            font: inherit;
+            color: inherit;
+        }
+
+        button {
+            cursor: pointer;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        button:focus-visible,
+        select:focus-visible,
+        summary:focus-visible {
+            outline: 2px solid var(--cyan);
+            outline-offset: 4px;
+        }
+
+        button:disabled {
+            opacity: .45;
+            cursor: not-allowed;
+        }
+
+        button:not(:disabled):active {
+            transform: scale(.98);
+        }
+
+        [hidden] {
+            display: none !important;
+        }
+
+        h1,
+        h2,
+        h3,
+        p {
+            margin: 0;
+        }
+
+        .mono {
+            font-family: var(--mono);
+        }
+
+        .cyan {
+            color: var(--cyan);
+        }
+
+        .green {
+            color: var(--green);
+        }
+
+        .red {
+            color: var(--red);
+        }
+
+        .gold {
+            color: var(--gold);
+        }
+
+        .violet {
+            color: var(--violet);
+        }
+
+        .kicker {
+            color: var(--cyan);
+            font: 11px var(--mono);
+            letter-spacing: 2px;
+            text-transform: uppercase;
+        }
+
+        .small {
+            font-size: 12px;
+            line-height: 1.7;
+            color: var(--muted);
+        }
+
+        .panel {
+            border: 1px solid var(--line);
+            border-radius: var(--radius);
+            background:
+                linear-gradient(135deg, #153a531f, transparent 60%),
+                var(--panel);
+            box-shadow: 0 15px 55px #0003;
+            backdrop-filter: blur(13px);
+        }
+
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 7px;
+
+            min-height: 44px;
+            padding: 10px 16px;
+
+            border: 1px solid #31506b;
+            border-radius: 9px;
+            background: #102337;
+
+            font-size: 14px;
+            white-space: nowrap;
+
+            transition: background .2s, border-color .2s;
+        }
+
+        .btn:hover:not(:disabled) {
+            background: #18374e;
+            border-color: #58e5ff88;
+        }
+
+        .btn.primary {
+            background: var(--cyan);
+            border-color: var(--cyan);
+            color: #031923;
+            font-weight: 750;
+        }
+
+        .btn.primary:hover:not(:disabled) {
+            background: #9bf0ff;
+        }
+
+        .btn.goldBtn {
+            background: #382a1b;
+            border-color: #ffcc8055;
+            color: var(--gold);
+        }
+
+        .link {
+            border: 0;
+            background: transparent;
+            color: var(--cyan);
+            padding: 8px 0;
+            font-size: 13px;
+            text-align: left;
+        }
+
+        .link:hover {
+            text-decoration: underline;
+        }
+
+        #background {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: -2;
+        }
+
+        body::before {
+            content: "";
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            z-index: -1;
+            background:
+                radial-gradient(ellipse at 50% 30%,
+                    transparent 0%, #03081333 58%, #02050bd9 100%);
+        }
+
+        .app {
+            max-width: 1320px;
+            padding: 24px 30px 40px;
+            margin: auto;
+        }
+
+        /* ==========================================================
+   02. HEADER
+   ========================================================== */
+
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 16px;
+            margin-bottom: 20px;
+        }
+
+        .brand {
+            display: flex;
+            gap: 16px;
+            align-items: center;
+        }
+
+        .logo {
+            color: var(--cyan);
+            width: 54px;
+            height: 54px;
+            flex: none;
+            filter: drop-shadow(0 0 14px #58e5ff44);
+        }
+
+        h1 {
+            font-size: clamp(24px, 3vw, 35px);
+            letter-spacing: 2px;
+            margin-top: 4px;
+        }
+
+        .version {
+            color: var(--muted);
+            font: 11px var(--mono);
+            letter-spacing: 1px;
+        }
+
+        .header-actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 9px;
+        }
+
+        .disclaimer {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+            color: #9fb9cd;
+            font-size: 12px;
+            margin-bottom: 17px;
+            line-height: 1.7;
+        }
+
+        .disclaimer strong {
+            color: var(--gold);
+        }
+
+        .disclaimer .link {
+            white-space: nowrap;
+        }
+
+        /* ==========================================================
+   03. SCENARIO PICKER
+   ========================================================== */
+
+        .scenarios {
+            padding: 15px;
+            margin-bottom: 16px;
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+
+        .scenario-title {
+            min-width: 110px;
+            padding-left: 5px;
+        }
+
+        .scenario-title strong {
+            display: block;
+            margin-top: 5px;
+            font-size: 15px;
+        }
+
+        .scenario-options {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 8px;
+            flex: 1;
+        }
+
+        .scenario {
+            min-height: 48px;
+            padding: 9px;
+            border: 1px solid #243e56;
+            background: #0a192a;
+            border-radius: 9px;
+            color: #a5bfd3;
+            font-size: 13px;
+            white-space: nowrap;
+        }
+
+        .scenario:hover {
+            border-color: #58e5ff88;
+        }
+
+        .scenario.selected {
+            border-color: var(--red);
+            background: #421a28;
+            color: #ff9bad;
+        }
+
+        .scenario.normal.selected {
+            border-color: var(--green);
+            color: var(--green);
+            background: #10362c;
+        }
+
+        /* ==========================================================
+   04. TRUST CHAIN NAVIGATION
+   ========================================================== */
+
+        .journey {
+            padding: 15px;
+            display: grid;
+            grid-template-columns: repeat(5, minmax(0, 1fr));
+            gap: 9px;
+            margin-bottom: 16px;
+        }
+
+        .chapter {
+            position: relative;
+            display: flex;
+            align-items: center;
+            gap: 11px;
+            min-width: 0;
+            padding: 12px;
+            text-align: left;
+
+            border: 1px solid #233b51;
+            border-radius: 11px;
+            background: #0a1828;
+            color: #7593ac;
+            overflow: hidden;
+        }
+
+        .chapter:hover {
+            border-color: var(--cyan);
+        }
+
+        .chapter .number {
+            display: grid;
+            place-items: center;
+            flex: none;
+            width: 35px;
+            height: 35px;
+            border-radius: 50%;
+            border: 1px solid currentColor;
+            font: 13px var(--mono);
+        }
+
+        .chapter-name {
+            display: block;
+            color: inherit;
+            font-weight: 700;
+            font-size: 14px;
+            line-height: 1.4;
+        }
+
+        .chapter-state {
+            display: block;
+            font: 10px var(--mono);
+            margin-top: 6px;
+            letter-spacing: .7px;
+        }
+
+        .chapter.active {
+            color: var(--cyan);
+            border-color: #58e5ffaa;
+            background: #103347;
+            box-shadow: 0 0 20px #58e5ff0f;
+        }
+
+        .chapter.passed {
+            color: var(--green);
+            background: #0e2e29;
+            border-color: #60f7b155;
+        }
+
+        .chapter.failed {
+            color: var(--red);
+            background: #3b1725;
+            border-color: var(--red);
+        }
+
+        /* ==========================================================
+   05. CINEMATIC STAGE
+   ========================================================== */
+
+        .main-grid {
+            display: grid;
+            grid-template-columns: minmax(0, 1.65fr) minmax(310px, 1fr);
+            align-items: stretch;
+            gap: 16px;
+        }
+
+        .cinema {
+            overflow: hidden;
+            position: relative;
+            min-width: 0;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .cinema-top {
+            padding: 22px 22px 8px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            justify-content: space-between;
+        }
+
+        .badge {
+            color: var(--cyan);
+            background: #0b3346;
+            border: 1px solid #58e5ff44;
+            border-radius: 30px;
+            padding: 7px 11px;
+            font: 11px var(--mono);
+            white-space: nowrap;
+        }
+
+        .badge::before {
+            content: "●";
+            margin-right: 7px;
+            font-size: 9px;
+        }
+
+        .badge.ok {
+            color: var(--green);
+            background: #103b2d;
+            border-color: #60f7b155;
+        }
+
+        .badge.bad {
+            color: var(--red);
+            background: #421927;
+            border-color: #ff567355;
+        }
+
+        .cinema-copy {
+            padding: 12px 22px 5px;
+        }
+
+        .cinema-copy h2 {
+            font-size: clamp(22px, 2.5vw, 32px);
+            line-height: 1.35;
+            margin-bottom: 10px;
+        }
+
+        .cinema-copy p {
+            font-size: 15px;
+            line-height: 1.85;
+            color: #b5cee1;
+            min-height: 55px;
+        }
+
+        .scene {
+            position: relative;
+            min-height: 268px;
+            height: 280px;
+            flex: 1;
+            margin: 14px 12px 0;
+            overflow: hidden;
+            border-radius: 11px;
+            border: 1px solid #254359;
+            isolation: isolate;
+            background:
+                radial-gradient(ellipse at 50% 50%, #0b344c, #061525 58%, #030b15);
+        }
+
+        .scene::before {
+            content: "";
+            position: absolute;
+            inset: 0;
+            z-index: -1;
+            background:
+                linear-gradient(#5cceff0b 1px, transparent 1px),
+                linear-gradient(90deg, #5cceff0b 1px, transparent 1px);
+            background-size: 28px 28px;
+            mask-image: radial-gradient(ellipse, black 20%, transparent 90%);
+        }
+
+        .scene::after {
+            content: "";
+            position: absolute;
+            inset: 0;
+            z-index: 10;
+            pointer-events: none;
+            border-radius: inherit;
+            box-shadow: inset 0 0 60px #0006;
+        }
+
+        .scene.blocked {
+            background:
+                radial-gradient(ellipse at 50% 50%, #50182a, #170c1c 60%, #060b15);
+            border-color: #ff567388;
+        }
+
+        .scene.complete {
+            background:
+                radial-gradient(ellipse at 50% 50%, #0e4535, #092b28 45%, #050c18);
+        }
+
+        .scene-caption {
+            position: absolute;
+            z-index: 11;
+            top: 15px;
+            left: 0;
+            right: 0;
+            text-align: center;
+            color: #8aaec7;
+            font: 11px var(--mono);
+            letter-spacing: 1px;
+            padding: 0 10px;
+        }
+
+        #sceneCircuit {
+            position: absolute;
+            inset: 0;
+            height: 100%;
+            width: 100%;
+            pointer-events: none;
+        }
+
+        .bus {
+            position: absolute;
+            z-index: 1;
+            top: 48%;
+            left: 20%;
+            right: 20%;
+            height: 3px;
+            transform: translateY(-50%);
+            background: #29465d;
+            box-shadow: 0 0 10px #0006;
+        }
+
+        .bus::before {
+            content: "";
+            display: block;
+            width: 100%;
+            height: 100%;
+            background:
+                repeating-linear-gradient(90deg,
+                    #5bdfff55 0px, #5bdfff55 5px,
+                    transparent 5px, transparent 12px);
+        }
+
+        .scene.allowed .bus,
+        .scene.complete .bus {
+            background: #60f7b1aa;
+            box-shadow: 0 0 12px #60f7b177;
+        }
+
+        .scene.blocked .bus {
+            background: linear-gradient(90deg, #ff5673 0%, #ff5673 49%, #392636 50%, #392636 100%);
+        }
+
+        .device {
+            position: absolute;
+            z-index: 3;
+            width: 22%;
+            top: 48%;
+            transform: translate(-50%, -50%);
+            text-align: center;
+        }
+
+        .device.left {
+            left: 20%;
+        }
+
+        .device.right {
+            left: 80%;
+        }
+
+        .chip-shell {
+            width: clamp(68px, 10vw, 108px);
+            aspect-ratio: 1;
+            max-width: 100%;
+            margin: auto;
+            position: relative;
+            display: grid;
+            place-items: center;
+            color: #5d849e;
+            background: #0c1a2c;
+            border: 1px solid currentColor;
+            border-radius: 12px;
+            box-shadow: 0 7px 0 #06111e, 0 12px 28px #0008;
+        }
+
+        .chip-shell::before {
+            content: "";
+            position: absolute;
+            inset: 8%;
+            border: 1px solid currentColor;
+            border-radius: 7px;
+            opacity: .45;
+        }
+
+        .chip-shell svg {
+            width: 57%;
+            height: 57%;
+        }
+
+        .device.trusted .chip-shell {
+            color: var(--green);
+            background: #0d332d;
+            box-shadow:
+                0 7px 0 #071b21,
+                inset 0 0 26px #60f7b114,
+                0 0 25px #60f7b125;
+        }
+
+        .device.checking .chip-shell {
+            color: var(--cyan);
+            animation: chipBreath 1.8s ease-in-out infinite alternate;
+        }
+
+        .device.denied .chip-shell {
+            color: var(--red);
+            background: #3e1627;
+            box-shadow: 0 0 30px #ff567333;
+        }
+
+        @keyframes chipBreath {
+            to {
+                box-shadow: 0 0 28px #58e5ff44;
+            }
+        }
+
+        .device-name {
+            position: absolute;
+            left: 50%;
+            transform: translateX(-50%);
+            top: calc(100% + 13px);
+            width: 150%;
+            font-size: 14px;
+            font-weight: 700;
+            line-height: 1.4;
+        }
+
+        .device-state {
+            position: absolute;
+            width: 165%;
+            top: calc(100% + 39px);
+            left: 50%;
+            transform: translateX(-50%);
+            color: var(--muted);
+            font-size: 11px;
+            line-height: 1.4;
+        }
+
+        .gate {
+            position: absolute;
+            z-index: 5;
+            left: 50%;
+            top: 48%;
+            transform: translate(-50%, -50%);
+            width: 69px;
+            height: 69px;
+            border-radius: 50%;
+            display: grid;
+            place-items: center;
+            background: #092236;
+            color: var(--cyan);
+            border: 1px solid currentColor;
+            box-shadow: 0 0 28px #58e5ff22;
+        }
+
+        .gate::before {
+            content: "";
+            position: absolute;
+            inset: -8px;
+            border: 1px dashed currentColor;
+            border-radius: 50%;
+            opacity: .6;
+            animation: rotateRing 9s linear infinite;
+        }
+
+        @keyframes rotateRing {
+            to {
+                transform: rotate(360deg);
+            }
+        }
+
+        .gate svg {
+            width: 36px;
+            height: 36px;
+        }
+
+        .gate.ok {
+            color: var(--green);
+            background: #0f372c;
+            box-shadow: 0 0 28px #60f7b155;
+        }
+
+        .gate.bad {
+            color: var(--red);
+            background: #411427;
+            box-shadow: 0 0 38px #ff567377;
+        }
+
+        .gate-label {
+            position: absolute;
+            z-index: 6;
+            top: calc(48% + 59px);
+            left: 50%;
+            transform: translateX(-50%);
+            width: 31%;
+            text-align: center;
+            font-size: 12px;
+            font-weight: 700;
+            line-height: 1.5;
+            color: var(--cyan);
+        }
+
+        .scene.allowed .gate-label,
+        .scene.complete .gate-label {
+            color: var(--green);
+        }
+
+        .scene.blocked .gate-label {
+            color: var(--red);
+        }
+
+        #controlOrb {
+            position: absolute;
+            z-index: 9;
+            left: 20%;
+            top: 48%;
+            width: 15px;
+            height: 15px;
+            transform: translate(-50%, -50%);
+            border-radius: 50%;
+            background: #fff;
+            box-shadow:
+                0 0 7px 3px #fff,
+                0 0 16px 8px #58e5ff,
+                0 0 35px 13px #58e5ff66;
+            animation: orb 1s ease-in-out infinite alternate;
+            pointer-events: none;
+        }
+
+        @keyframes orb {
+            to {
+                filter: brightness(1.25);
+            }
+        }
+
+        .scene.complete #controlOrb {
+            box-shadow:
+                0 0 7px 3px white,
+                0 0 16px 8px var(--green),
+                0 0 35px 13px #60f7b166;
+        }
+
+        .scene-root .device.left {
+            left: 50%;
+            width: 30%;
+        }
+
+        .scene-root .device.right,
+        .scene-root .gate,
+        .scene-root .gate-label,
+        .scene-root .bus {
+            display: none;
+        }
+
+        .scene-root #controlOrb {
+            left: 50%;
+        }
+
+        .scene-root .chip-shell {
+            width: 110px;
+        }
+
+        #shockwave {
+            position: absolute;
+            z-index: 8;
+            left: 50%;
+            top: 48%;
+            width: 65px;
+            height: 65px;
+            border: 3px solid var(--red);
+            border-radius: 50%;
+            transform: translate(-50%, -50%);
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        #shockwave.fire {
+            animation: shock .85s ease-out;
+        }
+
+        @keyframes shock {
+            0% {
+                opacity: 1;
+                transform: translate(-50%, -50%) scale(.7);
+            }
+
+            100% {
+                opacity: 0;
+                transform: translate(-50%, -50%) scale(7);
+            }
+        }
+
+        .scene-bottom {
+            position: absolute;
+            z-index: 11;
+            bottom: 12px;
+            left: 12px;
+            right: 12px;
+            color: #9bbbd1;
+            font-size: 12px;
+            text-align: center;
+            line-height: 1.5;
+        }
+
+        .scene-bottom::before {
+            content: "●";
+            color: var(--cyan);
+            margin-right: 6px;
+            text-shadow: 0 0 9px var(--cyan);
+        }
+
+        .owner-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+            padding: 16px 22px;
+            font-size: 13px;
+        }
+
+        .owner-value {
+            color: var(--cyan);
+            font-family: var(--mono);
+        }
+
+        .branch {
+            margin: 0 15px 15px;
+            padding: 12px;
+            border: 1px solid #58e5ff33;
+            background: #10283a;
+            border-radius: 9px;
+            color: #acd0e4;
+            font-size: 12px;
+            line-height: 1.7;
+        }
+
+        .branch strong {
+            color: var(--cyan);
+        }
+
+        /* ==========================================================
+   06. LIVE INSPECTOR
+   ========================================================== */
+
+        .inspector {
+            min-width: 0;
+            padding: 21px;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .inspector-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+        }
+
+        .inspector h3 {
+            font-size: 19px;
+            margin: 14px 0;
+        }
+
+        .check-list {
+            display: grid;
+            gap: 7px;
+        }
+
+        .check {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 12px;
+            min-height: 47px;
+            background: #0a1727;
+            border: 1px solid #1c344a;
+            border-radius: 9px;
+            color: #7590a8;
+            font-size: 13px;
+        }
+
+        .check .symbol {
+            width: 20px;
+            flex: none;
+            font-family: var(--mono);
+            font-weight: bold;
+        }
+
+        .check .check-name {
+            flex: 1;
+        }
+
+        .check .check-status {
+            font: 10px var(--mono);
+            white-space: nowrap;
+        }
+
+        .check.running {
+            color: var(--cyan);
+            background: #0b2c3e;
+            border-color: #58e5ff55;
+        }
+
+        .check.ok {
+            color: var(--green);
+            background: #0c2a25;
+            border-color: #60f7b133;
+        }
+
+        .check.bad {
+            color: var(--red);
+            background: #391724;
+            border-color: #ff567377;
+        }
+
+        .evidence {
+            background: #050e1a;
+            border: 1px solid #254158;
+            border-radius: 10px;
+            padding: 14px;
+            margin-top: 15px;
+        }
+
+        .evidence-title {
+            color: #88a9c3;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 6px;
+            font-size: 11px;
+            margin-bottom: 12px;
+        }
+
+        .evidence-row {
+            padding: 8px 0;
+            display: flex;
+            justify-content: space-between;
+            gap: 10px;
+            color: #8faac1;
+            font-size: 12px;
+            border-bottom: 1px solid #1a3044;
+        }
+
+        .evidence-row:last-child {
+            border: 0;
+        }
+
+        .evidence-row strong {
+            color: var(--text);
+            font: 12px var(--mono);
+            text-align: right;
+            overflow-wrap: anywhere;
+        }
+
+        .evidence.failed {
+            border-color: #ff567388;
+        }
+
+        .evidence.failed .evidence-row:last-child strong {
+            color: var(--red);
+        }
+
+        .explanation {
+            margin-top: 15px;
+            padding: 13px;
+            font-size: 13px;
+            line-height: 1.8;
+            color: #c5d8e7;
+            background: #0c2b3c;
+            border-left: 3px solid var(--cyan);
+            border-radius: 0 9px 9px 0;
+        }
+
+        .explanation strong {
+            display: block;
+            color: var(--cyan);
+            margin-bottom: 4px;
+        }
+
+        .explanation.bad {
+            background: #3d1625;
+            border-color: var(--red);
+            color: #ffd0d9;
+        }
+
+        .explanation.bad strong {
+            color: var(--red);
+        }
+
+        .explanation.ok {
+            background: #0e3029;
+            border-color: var(--green);
+            color: #c3f5de;
+        }
+
+        .explanation.ok strong {
+            color: var(--green);
+        }
+
+        .inspector-footer {
+            margin-top: auto;
+            padding-top: 15px;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        /* ==========================================================
+   07. PLAYBACK
+   ========================================================== */
+
+        .transport {
+            margin-top: 16px;
+            padding: 16px 19px;
+        }
+
+        .timeline-row {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+        }
+
+        .track {
+            height: 5px;
+            flex: 1;
+            background: #1d3549;
+            border-radius: 20px;
+            overflow: hidden;
+        }
+
+        #progress {
+            width: 0;
+            height: 100%;
+            background: linear-gradient(90deg, #2881dc, var(--cyan));
+            box-shadow: 0 0 12px var(--cyan);
+        }
+
+        .time {
+            font: 12px var(--mono);
+            color: #a1bbcf;
+            white-space: nowrap;
+        }
+
+        .transport-buttons {
+            display: flex;
+            align-items: center;
+            gap: 9px;
+            margin-top: 14px;
+        }
+
+        .transport select {
+            min-height: 44px;
+            border-radius: 9px;
+            border: 1px solid #31506b;
+            background: #0f2236;
+            padding: 8px 12px;
+            font: 13px var(--mono);
+        }
+
+        .transport-help {
+            font-size: 12px;
+            line-height: 1.7;
+            margin-left: auto;
+            text-align: right;
+            color: var(--muted);
+        }
+
+        /* ==========================================================
+   08. MEASURED BOOT
+   ========================================================== */
+
+        .measured {
+            padding: 20px;
+            margin-top: 16px;
+            border-color: #bba0ff33;
+        }
+
+        .measured-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+        }
+
+        .measured h3 {
+            font-size: 19px;
+            margin-top: 6px;
+        }
+
+        .measured-copy {
+            color: #abbfd2;
+            line-height: 1.8;
+            font-size: 14px;
+            margin: 12px 0;
+        }
+
+        .measured-copy strong {
+            color: var(--violet);
+        }
+
+        .measure-grid {
+            display: grid;
+            grid-template-columns: 1.3fr 1fr;
+            gap: 12px;
+        }
+
+        .log,
+        .pcr {
+            background: #080f1d;
+            border: 1px solid #bba0ff33;
+            border-radius: 10px;
+            padding: 14px;
+        }
+
+        .log-title {
+            color: var(--violet);
+            font: 11px var(--mono);
+            letter-spacing: 1px;
+            margin-bottom: 10px;
+        }
+
+        #events {
+            font: 12px/1.9 var(--mono);
+            color: #b7add9;
+            max-height: 118px;
+            overflow-y: auto;
+            overflow-wrap: anywhere;
+        }
+
+        #events div::before {
+            content: "› ";
+            color: var(--violet);
+        }
+
+        .pcr-formula {
+            color: #d4c6ff;
+            font: 12px/1.9 var(--mono);
+            overflow-wrap: anywhere;
+        }
+
+        .pcr-count {
+            font: 25px var(--mono);
+            color: var(--violet);
+            margin: 10px 0 5px;
+        }
+
+        .knowledge {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 15px;
+            margin-top: 16px;
+        }
+
+        .knowledge button {
+            text-align: left;
+            color: var(--text);
+            padding: 19px;
+        }
+
+        .knowledge button:hover {
+            border-color: #58e5ff88;
+        }
+
+        .knowledge h3 {
+            font-size: 17px;
+            margin: 9px 0;
+        }
+
+        .knowledge p {
+            color: #98b2c7;
+            font-size: 13px;
+            line-height: 1.7;
+        }
+
+        footer {
+            margin-top: 19px;
+            color: #7693ab;
+            font-size: 12px;
+            line-height: 1.9;
+            padding: 0 3px;
+        }
+
+        /* ==========================================================
+   09. INTRO / FAILURE EFFECTS
+   ========================================================== */
+
+        #intro {
+            position: fixed;
+            z-index: 100;
+            inset: 0;
+            display: grid;
+            place-items: center;
+            padding: 20px;
+            text-align: center;
+            background:
+                radial-gradient(ellipse at center, #04192d55, #02050de8);
+            transition: opacity .5s;
+        }
+
+        #intro.leaving {
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .intro-processor {
+            width: min(39vw, 200px);
+            aspect-ratio: 1;
+            margin: 0 auto 62px;
+            position: relative;
+            display: grid;
+            place-items: center;
+            transform: rotate(45deg);
+            border: 2px solid #58e5ff77;
+            background: #0a2c4277;
+            box-shadow:
+                0 0 90px #58e5ff33,
+                inset 0 0 60px #58e5ff33;
+            animation: processorIn 2.5s ease-out both;
+        }
+
+        .intro-processor::before,
+        .intro-processor::after {
+            content: "";
+            position: absolute;
+            inset: 12%;
+            border: 1px solid #58e5ff;
+            box-shadow: 0 0 15px #58e5ff44;
+        }
+
+        .intro-processor::after {
+            inset: 25%;
+            background: #0d516d;
+            box-shadow:
+                0 0 45px #58e5ff99,
+                inset 0 0 25px #58e5ffcc;
+        }
+
+        .intro-processor span {
+            position: relative;
+            z-index: 1;
+            transform: rotate(-45deg);
+            font: bold 20px var(--mono);
+            color: white;
+            letter-spacing: 2px;
+        }
+
+        @keyframes processorIn {
+            0% {
+                transform: scale(.24) rotate(-15deg);
+                opacity: 0;
+            }
+
+            20% {
+                opacity: 1;
+            }
+
+            100% {
+                transform: scale(1) rotate(45deg);
+                opacity: 1;
+            }
+        }
+
+        .intro-title {
+            font-size: clamp(29px, 5vw, 50px);
+            font-weight: 750;
+            letter-spacing: 5px;
+            text-shadow: 0 0 35px #58e5ff55;
+        }
+
+        .intro-question {
+            margin: 15px 0;
+            font-size: clamp(15px, 2vw, 20px);
+            color: #b9d8e9;
+            line-height: 1.7;
+        }
+
+        #skip {
+            margin-top: 25px;
+            border: 1px solid #58e5ff55;
+            border-radius: 30px;
+            background: #0a2a3c;
+            color: var(--cyan);
+            padding: 11px 22px;
+        }
+
+        #impact {
+            position: fixed;
+            z-index: 40;
+            inset: 0;
+            pointer-events: none;
+            opacity: 0;
+            background:
+                radial-gradient(ellipse,
+                    transparent 20%, #ff254e88 100%);
+        }
+
+        #impact.hit {
+            animation: impact .85s ease-out;
+        }
+
+        @keyframes impact {
+            from {
+                opacity: .85;
+            }
+
+            to {
+                opacity: 0;
+            }
+        }
+
+        .cinema.shake {
+            animation: shake .42s ease-out;
+        }
+
+        @keyframes shake {
+
+            0%,
+            100% {
+                transform: translate(0, 0);
+            }
+
+            15% {
+                transform: translate(-7px, 3px);
+            }
+
+            30% {
+                transform: translate(6px, -3px);
+            }
+
+            55% {
+                transform: translate(-4px, 2px);
+            }
+
+            80% {
+                transform: translate(2px, -1px);
+            }
+        }
+
+        #incident {
+            position: fixed;
+            z-index: 45;
+            width: min(520px, 92vw);
+            left: 50%;
+            top: 12%;
+            transform: translateX(-50%);
+            pointer-events: none;
+
+            text-align: center;
+            padding: 21px;
+
+            color: #ffb4c0;
+            background: #230c18f5;
+            border: 1px solid #ff5673;
+            border-radius: 13px;
+
+            box-shadow: 0 0 70px #ff567344;
+        }
+
+        #incident strong {
+            display: block;
+            font: bold clamp(24px, 5vw, 36px) var(--mono);
+            letter-spacing: 3px;
+            color: var(--red);
+        }
+
+        #incident p {
+            margin-top: 9px;
+            line-height: 1.6;
+            font-size: 14px;
+        }
+
+        /* ==========================================================
+   10. DIALOG / CHALLENGE
+   ========================================================== */
+
+        dialog {
+            width: min(700px, calc(100% - 26px));
+            max-height: 88vh;
+            max-height: 88dvh;
+            padding: 0;
+            color: var(--text);
+            background:
+                linear-gradient(145deg, #13314b, #081421 58%);
+            border: 1px solid #477397;
+            border-radius: 18px;
+            overflow-y: auto;
+            box-shadow: 0 30px 120px #000b;
+        }
+
+        dialog::backdrop {
+            background: #02060dda;
+            backdrop-filter: blur(7px);
+        }
+
+        .dialog-head {
+            position: sticky;
+            z-index: 5;
+            top: 0;
+            background: #0e2338f8;
+            border-bottom: 1px solid #28465e;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 20px 23px;
+            gap: 12px;
+        }
+
+        .dialog-head h2 {
+            font-size: 22px;
+            margin-top: 7px;
+        }
+
+        #closeDialog {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            flex: none;
+            background: #183048;
+            border: 1px solid #34536d;
+            font-size: 22px;
+        }
+
+        #dialogContent {
+            padding: 23px;
+            color: #bfd5e5;
+            font-size: 15px;
+            line-height: 1.85;
+        }
+
+        #dialogContent h3 {
+            color: #edf8ff;
+            margin: 21px 0 8px;
+            font-size: 18px;
+        }
+
+        #dialogContent h3:first-child {
+            margin-top: 0;
+        }
+
+        #dialogContent p {
+            margin: 9px 0 14px;
+        }
+
+        #dialogContent ul {
+            padding-left: 23px;
+            margin: 8px 0;
+        }
+
+        #dialogContent li {
+            margin: 7px 0;
+        }
+
+        .formula {
+            display: block;
+            margin: 14px 0;
+            padding: 15px;
+            white-space: pre-wrap;
+            overflow-wrap: anywhere;
+            background: #050e1b;
+            border: 1px solid #264a66;
+            border-radius: 9px;
+            color: var(--cyan);
+            font: 13px/1.9 var(--mono);
+        }
+
+        .notice {
+            margin-top: 16px;
+            padding: 13px;
+            background: #3b2b1888;
+            border-left: 3px solid var(--gold);
+            color: #f1d4aa;
+            border-radius: 0 8px 8px 0;
+            font-size: 13px;
+            line-height: 1.8;
+        }
+
+        .keydiagram {
+            text-align: center;
+            margin: 18px 0;
+        }
+
+        .keybox {
+            padding: 14px;
+            border: 1px solid #58e5ff66;
+            background: #0a3043;
+            border-radius: 10px;
+            color: var(--cyan);
+            width: 100%;
+        }
+
+        .keybox:hover {
+            border-color: var(--cyan);
+        }
+
+        .keyarrow {
+            margin: 10px 0;
+            font-size: 13px;
+            color: var(--muted);
+        }
+
+        .keypair {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+
+        .keybox.allow {
+            border-color: #60f7b177;
+            color: var(--green);
+            background: #0e332b;
+        }
+
+        .keybox.deny {
+            border-color: #ff567377;
+            color: var(--red);
+            background: #3a1724;
+        }
+
+        #keyExplanation {
+            min-height: 100px;
+            padding: 14px;
+            background: #081a2b;
+            border-radius: 9px;
+            margin-top: 15px;
+            color: #c2d7e7;
+        }
+
+        .quiz-status {
+            color: var(--gold);
+            font: 12px var(--mono);
+            letter-spacing: 1px;
+        }
+
+        .quiz-options {
+            display: grid;
+            gap: 10px;
+            margin: 18px 0;
+        }
+
+        .quiz-option {
+            background: #10283e;
+            border: 1px solid #31536f;
+            border-radius: 10px;
+            text-align: left;
+            padding: 14px;
+            color: #d4e6f5;
+            line-height: 1.6;
+            font-size: 14px;
+        }
+
+        .quiz-option:hover:not(:disabled) {
+            border-color: var(--cyan);
+        }
+
+        .quiz-option:disabled {
+            opacity: .85;
+        }
+
+        .quiz-option.correct {
+            color: var(--green);
+            border-color: var(--green);
+            background: #103a2f;
+        }
+
+        .quiz-option.wrong {
+            color: #ff9daf;
+            border-color: var(--red);
+            background: #3e1927;
+        }
+
+        .quiz-feedback {
+            border-radius: 10px;
+            padding: 15px;
+            background: #0a1b2b;
+            margin: 15px 0;
+        }
+
+        .quiz-actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 9px;
+            margin-top: 18px;
+        }
+
+        .score {
+            font: bold 53px var(--mono);
+            color: var(--green);
+            text-align: center;
+            text-shadow: 0 0 25px #60f7b133;
+            margin: 15px;
+        }
+
+        /* ==========================================================
+   11. RESPONSIVE
+   ========================================================== */
+
+        @media (max-width: 1050px) {
+            .app {
+                padding: 20px;
+            }
+
+            .scenarios {
+                align-items: stretch;
+                flex-direction: column;
+                gap: 11px;
+            }
+
+            .scenario-title {
+                display: flex;
+                gap: 10px;
+                align-items: center;
+            }
+
+            .scenario-title strong {
+                margin: 0;
+            }
+
+            .chapter {
+                padding: 10px;
+                gap: 8px;
+            }
+
+            .chapter-name {
+                font-size: 13px;
+            }
+
+            .chapter .number {
+                width: 30px;
+                height: 30px;
+            }
+
+            .main-grid {
+                grid-template-columns: minmax(0, 1.35fr) minmax(290px, 1fr);
+            }
+        }
+
+        @media (max-width: 830px) {
+            .main-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .journey {
+                gap: 7px;
+                padding: 10px;
+            }
+
+            .chapter {
+                flex-direction: column;
+                justify-content: center;
+                text-align: center;
+                gap: 8px;
+            }
+
+            .chapter-state {
+                margin-top: 5px;
+                font-size: 9px;
+            }
+
+            .chapter-name {
+                font-size: 12px;
+            }
+
+            .scene {
+                min-height: 265px;
+            }
+
+            .chip-shell {
+                width: 98px;
+            }
+
+            .knowledge {
+                grid-template-columns: 1fr;
+                gap: 11px;
+            }
+
+            .measure-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .transport {
+                position: sticky;
+                bottom: 8px;
+                z-index: 20;
+                background: #081727fa;
+                border-color: #3e6685;
+                padding: 13px;
+                margin: 14px 0;
+            }
+
+            .transport-help {
+                display: none;
+            }
+
+            .transport-buttons .btn {
+                flex: 1;
+                padding: 10px;
+            }
+
+            header {
+                flex-wrap: wrap;
+            }
+
+            .header-actions {
+                width: 100%;
+            }
+
+            .header-actions .btn {
+                flex: 1;
+            }
+
+            .scenario {
+                font-size: 12px;
+                padding: 8px 5px;
+            }
+
+            .device-name {
+                font-size: 14px;
+            }
+        }
+
+        @media (max-width: 540px) {
+            .app {
+                padding: 14px 11px 28px;
+            }
+
+            .logo {
+                width: 45px;
+                height: 45px;
+            }
+
+            .brand {
+                gap: 10px;
+            }
+
+            .kicker {
+                font-size: 10px;
+                letter-spacing: 1.3px;
+            }
+
+            .scenario-options {
+                grid-template-columns: 1fr 1fr;
+            }
+
+            .scenario:first-child {
+                grid-column: 1 / -1;
+            }
+
+            .scenarios {
+                padding: 12px;
+            }
+
+            .journey {
+                gap: 4px;
+                padding: 7px;
+            }
+
+            .chapter {
+                padding: 9px 3px;
+                gap: 5px;
+                border-radius: 8px;
+            }
+
+            .chapter .number {
+                width: 26px;
+                height: 26px;
+                font-size: 11px;
+            }
+
+            .chapter-name {
+                font-size: 11px;
+            }
+
+            .chapter-state {
+                font-size: 8px;
+                letter-spacing: 0;
+            }
+
+            .cinema-top {
+                padding: 16px 15px 7px;
+            }
+
+            .cinema-copy {
+                padding: 8px 15px 2px;
+            }
+
+            .cinema-copy h2 {
+                font-size: 22px;
+            }
+
+            .cinema-copy p {
+                font-size: 14px;
+                min-height: 70px;
+            }
+
+            .scene {
+                margin: 12px 8px 0;
+                min-height: 250px;
+                height: 250px;
+            }
+
+            .scene-caption {
+                font-size: 10px;
+            }
+
+            .chip-shell {
+                width: 74px;
+            }
+
+            .device-name {
+                font-size: 12px;
+                top: calc(100% + 13px);
+            }
+
+            .device-state {
+                font-size: 10px;
+                top: calc(100% + 34px);
+            }
+
+            .gate {
+                width: 51px;
+                height: 51px;
+            }
+
+            .gate svg {
+                width: 28px;
+                height: 28px;
+            }
+
+            .gate-label {
+                top: calc(48% + 45px);
+                font-size: 11px;
+            }
+
+            #controlOrb {
+                width: 12px;
+                height: 12px;
+            }
+
+            .scene-bottom {
+                font-size: 11px;
+            }
+
+            .owner-row {
+                font-size: 12px;
+                padding: 14px 15px;
+            }
+
+            .inspector {
+                padding: 16px;
+            }
+
+            .transport-buttons {
+                gap: 6px;
+                margin-top: 11px;
+            }
+
+            .transport-buttons .btn {
+                padding: 9px 6px;
+                font-size: 13px;
+            }
+
+            .transport select {
+                width: 67px;
+                padding: 7px;
+            }
+
+            .timeline-row {
+                gap: 10px;
+            }
+
+            .time {
+                font-size: 11px;
+            }
+
+            .measured {
+                padding: 16px;
+            }
+
+            .measured h3 {
+                font-size: 16px;
+            }
+
+            .measured-head .btn {
+                padding: 9px;
+                font-size: 12px;
+            }
+
+            .dialog-head {
+                padding: 16px;
+            }
+
+            .dialog-head h2 {
+                font-size: 19px;
+            }
+
+            #dialogContent {
+                padding: 17px;
+                font-size: 14px;
+            }
+
+            .disclaimer {
+                align-items: flex-start;
+            }
+
+            .disclaimer .link {
+                padding-top: 0;
+            }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+
+            *,
+            *::before,
+            *::after {
+                animation-duration: .001ms !important;
+                animation-iteration-count: 1 !important;
+                transition-duration: .001ms !important;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <canvas id="background" aria-hidden="true"></canvas>
+
+    <div id="impact" aria-hidden="true"></div>
+
+    <div id="incident" hidden aria-hidden="true">
+        <strong>ACCESS DENIED</strong>
+        <p id="incidentReason"></p>
+    </div>
+
+    <!-- =======================================================
+     PROLOGUE
+     ======================================================= -->
+
+    <div id="intro">
+        <div>
+            <div class="intro-processor">
+                <span>ROM</span>
+            </div>
+
+            <div class="intro-title">安全開機之旅</div>
+
+            <div class="intro-question">
+                電腦怎麼知道，第一個程式值得信任？
+            </div>
+
+            <div class="kicker">TRUST BEFORE EXECUTION</div>
+
+            <button id="skip">進入晶片內部 →</button>
+        </div>
+    </div>
+
+    <div class="app" id="app" inert>
+
+        <!-- HEADER -->
+
+        <header>
+            <div class="brand">
+
+                <svg class="logo" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+
+                    <path d="M32 3L56 13V30C56 44 46 55 32 61
+                 C18 55 8 44 8 30V13Z" stroke="currentColor" stroke-width="2" fill="#0b3447" />
+
+                    <rect x="20" y="21" width="24" height="24" rx="4" stroke="currentColor" />
+
+                    <path d="M24 33L30 39L41 26" stroke="#60f7b1" stroke-width="3" stroke-linecap="round"
+                        stroke-linejoin="round" />
+
+                    <path d="M25 16V21M32 16V21M39 16V21
+                 M25 45V50M32 45V50M39 45V50
+                 M15 26H20M15 33H20M15 40H20
+                 M44 26H49M44 33H49M44 40H49" stroke="currentColor" />
+                </svg>
+
+                <div>
+                    <div class="kicker">TRUST BEFORE EXECUTION</div>
+                    <h1>安全開機之旅 <span class="version">2.0</span></h1>
+                </div>
+            </div>
+
+            <div class="header-actions">
+                <button class="btn" id="keyBtn">
+                    PK / KEK 關係圖
+                </button>
+
+                <button class="btn goldBtn" id="challengeBtn">
+                    ◎ 讓你當攻擊者
+                </button>
+            </div>
+        </header>
+
+        <div class="disclaimer">
+            <span>
+                <strong>參考平台模型</strong>
+                ｜以 Boot ROM、Fuse 與 Signed Manifest 為例，
+                不代表所有 PC 的實際架構。
+            </span>
+
+            <button class="link" id="platformBtn">
+                模型限制 ↗
+            </button>
+        </div>
+
+        <!-- SCENARIOS -->
+
+        <section class="panel scenarios" aria-label="模擬情境">
+
+            <div class="scenario-title">
+                <div class="kicker">SCENARIO</div>
+                <strong>選擇開機情境</strong>
+            </div>
+
+            <div class="scenario-options">
+                <button class="scenario normal selected" data-mode="normal" aria-pressed="true">
+                    ✓ 正常開機
+                </button>
+
+                <button class="scenario" data-mode="tamper" aria-pressed="false">
+                    01　竄改映像
+                </button>
+
+                <button class="scenario" data-mode="revoked" aria-pressed="false">
+                    02　已撤銷簽章
+                </button>
+
+                <button class="scenario" data-mode="rollback" aria-pressed="false">
+                    03　降版舊韌體
+                </button>
+
+                <button class="scenario" data-mode="swap" aria-pressed="false">
+                    04　偷換公鑰
+                </button>
+            </div>
+        </section>
+
+        <!-- CHAPTER NAVIGATION -->
+
+        <nav class="panel journey" id="journey" aria-label="五層信任鏈，點選查看細節">
+        </nav>
+
+        <!-- MAIN STAGE -->
+
+        <main class="main-grid">
+
+            <section class="panel cinema" id="cinema">
+
+                <div class="cinema-top">
+                    <span class="kicker" id="chapterCode">
+                        CHAPTER 01 / TRUST ANCHOR
+                    </span>
+
+                    <span class="badge" id="mainBadge">
+                        POWER ON
+                    </span>
+                </div>
+
+                <div class="cinema-copy" aria-live="polite">
+                    <h2 id="title"></h2>
+                    <p id="narration"></p>
+                </div>
+
+                <div class="scene" id="scene" aria-hidden="true">
+
+                    <div class="scene-caption" id="sceneCaption"></div>
+
+                    <svg id="sceneCircuit" viewBox="0 0 700 300" preserveAspectRatio="none" fill="none">
+
+                        <g stroke="#4baddb" opacity=".18" stroke-width="1">
+                            <path d="M0 50H100L140 90H230L260 120" />
+                            <path d="M0 70H85L140 125" />
+                            <path d="M0 240H110L150 200H215" />
+                            <path d="M700 55H590L550 95H490L450 135" />
+                            <path d="M700 240H600L540 180H490" />
+                            <path d="M280 0V55L310 85" />
+                            <path d="M420 0V55L390 85" />
+                            <path d="M310 300V245L330 225" />
+                            <path d="M390 300V245L370 225" />
+                        </g>
+
+                        <g fill="#58e5ff" opacity=".35">
+                            <circle cx="100" cy="50" r="3" />
+                            <circle cx="110" cy="240" r="3" />
+                            <circle cx="590" cy="55" r="3" />
+                            <circle cx="600" cy="240" r="3" />
+                            <circle cx="280" cy="55" r="3" />
+                            <circle cx="420" cy="55" r="3" />
+                        </g>
+                    </svg>
+
+                    <div class="bus"></div>
+
+                    <div class="device left" id="leftDevice">
+                        <div class="chip-shell" id="leftIcon"></div>
+                        <div class="device-name" id="leftName"></div>
+                        <div class="device-state" id="leftState"></div>
+                    </div>
+
+                    <div class="gate" id="gate"></div>
+                    <div class="gate-label" id="gateLabel"></div>
+
+                    <div class="device right" id="rightDevice">
+                        <div class="chip-shell" id="rightIcon"></div>
+                        <div class="device-name" id="rightName"></div>
+                        <div class="device-state" id="rightState"></div>
+                    </div>
+
+                    <div id="controlOrb"></div>
+                    <div id="shockwave"></div>
+
+                    <div class="scene-bottom" id="sceneBottom">
+                        白色光球代表控制權
+                    </div>
+                </div>
+
+                <div class="owner-row">
+                    <span>目前控制權</span>
+                    <strong class="owner-value" id="owner"></strong>
+                </div>
+
+                <div class="branch" id="branch" hidden>
+                    <strong>獨立分支｜UEFI Option ROM</strong><br>
+                    UEFI 驗證並啟動裝置驅動程式；
+                    本例的初始化完成後返回 UEFI。
+                    它不是直接啟動 OS Loader 的上一層。
+                </div>
+            </section>
+
+            <!-- LIVE INSPECTOR -->
+
+            <aside class="panel inspector">
+
+                <div class="inspector-head">
+                    <div class="kicker">LIVE VERIFICATION</div>
+                    <div class="mono cyan" id="stepCount" style="font-size:12px"></div>
+                </div>
+
+                <h3 id="inspectorTitle">驗證進度</h3>
+
+                <div class="check-list" id="checkList"></div>
+
+                <div class="evidence" id="evidence">
+                    <div class="evidence-title">
+                        <span id="evidenceTitle">檢查證據</span>
+                        <span class="mono">DEMO VALUES</span>
+                    </div>
+
+                    <div id="evidenceRows"></div>
+                </div>
+
+                <div class="explanation" id="explanation" role="status" aria-live="polite"></div>
+
+                <div class="inspector-footer">
+                    <button class="link" id="detailBtn">
+                        查看這一層的技術細節 ↗
+                    </button>
+
+                    <button class="btn goldBtn" id="afterChallenge" hidden>
+                        挑戰安全判斷 →
+                    </button>
+                </div>
+            </aside>
+        </main>
+
+        <!-- PLAYBACK -->
+
+        <section class="panel transport">
+
+            <div class="timeline-row">
+                <span class="kicker" id="timelineLabel">BOOT SEQUENCE</span>
+
+                <div class="track" id="track" role="progressbar" aria-label="本次模擬進度" aria-valuemin="0"
+                    aria-valuemax="100" aria-valuenow="0">
+                    <div id="progress"></div>
+                </div>
+
+                <span class="time" id="time">00:00 / 00:00</span>
+            </div>
+
+            <div class="transport-buttons">
+
+                <button class="btn primary" id="play">
+                    Ⅱ 暫停
+                </button>
+
+                <button class="btn" id="step">
+                    ▷ 單步
+                </button>
+
+                <button class="btn" id="replay">
+                    ↻ 重播
+                </button>
+
+                <select id="speed" aria-label="播放速度">
+                    <option value=".5">0.5×</option>
+                    <option value="1" selected>1×</option>
+                    <option value="1.5">1.5×</option>
+                    <option value="2">2×</option>
+                    <option value="4">4×</option>
+                </select>
+
+                <div class="transport-help">
+                    空白鍵：播放／暫停　·　右方向鍵：單步<br>
+                    單步會完成一項檢查或一次控制權移交。
+                </div>
+            </div>
+        </section>
+
+        <!-- MEASURED BOOT -->
+
+        <section class="panel measured">
+
+            <div class="measured-head">
+                <div>
+                    <div class="kicker violet">PARALLEL OBSERVATION</div>
+                    <h3>另一條路：Measured Boot</h3>
+                </div>
+
+                <button class="btn" id="measurementToggle" aria-expanded="true" aria-controls="measureGrid">
+                    隱藏紀錄
+                </button>
+            </div>
+
+            <p class="measured-copy">
+                <strong>Verified Boot 像守門員，Measured Boot 像行車紀錄器。</strong>
+                本例量測選定的開機元件並延伸 TPM PCR；
+                單純量測不會自行判斷是否放行。
+            </p>
+
+            <div class="measure-grid" id="measureGrid">
+
+                <div class="log">
+                    <div class="log-title">PLATFORM EVENT LOG</div>
+                    <div id="events"></div>
+                </div>
+
+                <div class="pcr">
+                    <div class="log-title">TPM PCR · CONCEPTUAL MODEL</div>
+                    <div class="pcr-formula">PCR_new = H(PCR_old || digest)</div>
+                    <div class="pcr-count" id="pcrCount">0 次</div>
+                    <div class="small">
+                        示意 Extend 次數，不是實際 PCR 值。
+                    </div>
+                </div>
+            </div>
+
+            <button class="link violet" id="measuredBtn" style="color:var(--violet);margin-top:8px">
+                Event Log、PCR 與遠端證明有什麼關係？ ↗
+            </button>
+        </section>
+
+        <!-- KNOWLEDGE CARDS -->
+
+        <section class="knowledge">
+
+            <button class="panel" id="hashBtn">
+                <div class="kicker">01 / INTEGRITY</div>
+                <h3>雜湊與簽章，差在哪？</h3>
+                <p>
+                    同一份 Manifest 可以具備有效簽章，
+                    但實際映像內容卻不符合其中的摘要。
+                </p>
+            </button>
+
+            <button class="panel" id="policyBtn">
+                <div class="kicker">02 / POLICY</div>
+                <h3>誰有權修改信任名單？</h3>
+                <p>
+                    PK、KEK 負責管理更新權限；
+                    db、dbx 提供映像授權及撤銷政策。
+                </p>
+            </button>
+
+            <button class="panel" id="limitsBtn">
+                <div class="kicker">03 / REAL WORLD</div>
+                <h3>安全開機不是萬能的</h3>
+                <p>
+                    合法簽署的程式仍可能有漏洞。
+                    了解安全開機能保證和不能保證的事情。
+                </p>
+            </button>
+        </section>
+
+        <footer>
+            教學模擬｜通用 PC 概念架構，不代表特定廠商。
+            所有雜湊、版本、簽章、PCR 與檢查結果均為預設示意資料。
+            本程式沒有存取電腦的真實韌體、金鑰、TPM 或開機設定。
+            <br>
+            手機與桌面皆可使用。點選上方任一章節，可暫停動畫並閱讀技術細節。
+        </footer>
+    </div>
+
+    <!-- SHARED DIALOG -->
+
+    <dialog id="dialog" aria-labelledby="dialogTitle">
+        <div class="dialog-head">
+            <div>
+                <div class="kicker" id="dialogKicker">TECHNICAL NOTES</div>
+                <h2 id="dialogTitle"></h2>
+            </div>
+
+            <button id="closeDialog" aria-label="關閉視窗">×</button>
+        </div>
+
+        <div id="dialogContent"></div>
+    </dialog>
+
+    <script>
+        "use strict";
+
+        /* ==========================================================
+           01. UTILITIES
+           ========================================================== */
+
+        const $ = id => document.getElementById(id);
+
+        const reducedMotion =
+            window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+        const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
+
+        const pad = n => String(n).padStart(2, "0");
+
+        function timeString(seconds) {
+            const t = Math.max(0, Math.round(seconds));
+            return pad(Math.floor(t / 60)) + ":" + pad(t % 60);
+        }
+
+        function ease(x) {
+            x = clamp(x, 0, 1);
+            return x * x * (3 - 2 * x);
+        }
+
+        /* ==========================================================
+           02. PROCEDURAL CINEMATIC BACKGROUND
+           No external images, fonts, shaders or network resources.
+           ========================================================== */
+
+        const canvas = $("background");
+        const ctx = canvas.getContext("2d");
+
+        let width = 0;
+        let height = 0;
+        let pixelRatio = 1;
+
+        let stars = [];
+        let circuits = [];
+
+        let introActive = true;
+        let lastBackgroundTime = 0;
+
+        function makeStar(initial = false) {
+            return {
+                x: (Math.random() - .5) * width * 1.9,
+                y: (Math.random() - .5) * height * 1.9,
+                z: initial ? .1 + Math.random() * 1.6 : 1.7,
+                size: .4 + Math.random() * 1.1
+            };
+        }
+
+        function resizeBackground() {
+            width = innerWidth;
+            height = innerHeight;
+            pixelRatio = Math.min(devicePixelRatio || 1, 2);
+
+            canvas.width = Math.floor(width * pixelRatio);
+            canvas.height = Math.floor(height * pixelRatio);
+
+            if (!ctx) return;
+
+            ctx.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+
+            stars = Array.from(
+                { length: width < 600 ? 95 : 200 },
+                () => makeStar(true)
+            );
+
+            circuits = Array.from(
+                { length: width < 600 ? 25 : 55 },
+                () => ({
+                    x: Math.random() * width,
+                    y: Math.random() * height,
+                    a: 20 + Math.random() * 110,
+                    b: 15 + Math.random() * 65,
+                    c: 15 + Math.random() * 150,
+                    dx: Math.random() > .5 ? 1 : -1,
+                    dy: Math.random() > .5 ? 1 : -1,
+                    phase: Math.random() * 6.28
+                })
+            );
+
+            drawBackground(performance.now());
+        }
+
+        function drawBackground(now) {
+            if (!ctx) return;
+
+            const dt = Math.min(
+                .05,
+                (now - (lastBackgroundTime || now)) / 1000
+            );
+
+            lastBackgroundTime = now;
+
+            const t = reducedMotion ? 0 : now / 1000;
+
+            const cx = width / 2;
+            const cy = height * .46;
+
+            const gradient = ctx.createRadialGradient(
+                cx, cy, 0,
+                cx, cy, Math.max(width, height)
+            );
+
+            gradient.addColorStop(0, introActive ? "#10405b" : "#0c273e");
+            gradient.addColorStop(.55, "#081426");
+            gradient.addColorStop(1, "#02050c");
+
+            ctx.fillStyle = gradient;
+            ctx.fillRect(0, 0, width, height);
+
+            // Procedural circuit board
+            for (const c of circuits) {
+                const opacity = .07 + .08 *
+                    (.5 + .5 * Math.sin(t + c.phase));
+
+                const x2 = c.x + c.dx * c.a;
+                const x3 = x2 + c.dx * c.b;
+                const y3 = c.y + c.dy * c.b;
+                const x4 = x3 + c.dx * c.c;
+
+                ctx.strokeStyle = `rgba(65,174,222,${opacity})`;
+                ctx.lineWidth = 1;
+
+                ctx.beginPath();
+                ctx.moveTo(c.x, c.y);
+                ctx.lineTo(x2, c.y);
+                ctx.lineTo(x3, y3);
+                ctx.lineTo(x4, y3);
+                ctx.stroke();
+
+                ctx.fillStyle = `rgba(88,229,255,${opacity * 1.7})`;
+
+                ctx.beginPath();
+                ctx.arc(x4, y3, 2, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            // Perspective grid
+            const horizon = height * .44;
+
+            ctx.strokeStyle = "rgba(66,154,203,.085)";
+            ctx.lineWidth = 1;
+
+            for (let i = -15; i <= 15; i++) {
+                ctx.beginPath();
+                ctx.moveTo(cx + i * 8, horizon);
+                ctx.lineTo(cx + i * width * .16, height);
+                ctx.stroke();
+            }
+
+            for (let i = 0; i < 15; i++) {
+                let p = (i / 15 + t * .026) % 1;
+                let y = horizon + p * p * (height - horizon);
+
+                ctx.beginPath();
+                ctx.moveTo(0, y);
+                ctx.lineTo(width, y);
+                ctx.stroke();
+            }
+
+            // Camera particles
+            for (let i = 0; i < stars.length; i++) {
+                const s = stars[i];
+
+                if (!reducedMotion) {
+                    s.z -= dt * (introActive ? .65 : .055);
+                }
+
+                if (s.z < .05) {
+                    stars[i] = makeStar();
+                    continue;
+                }
+
+                const x = cx + s.x / s.z;
+                const y = cy + s.y / s.z;
+
+                if (x < -40 || x > width + 40 ||
+                    y < -40 || y > height + 40) {
+                    stars[i] = makeStar();
+                    continue;
+                }
+
+                const previous = s.z + (introActive ? .04 : .003);
+
+                ctx.beginPath();
+                ctx.moveTo(
+                    cx + s.x / previous,
+                    cy + s.y / previous
+                );
+                ctx.lineTo(x, y);
+
+                ctx.lineWidth = Math.min(2.3, s.size / s.z);
+
+                ctx.strokeStyle = introActive
+                    ? "rgba(131,235,255,.85)"
+                    : "rgba(114,202,242,.22)";
+
+                ctx.stroke();
+            }
+
+            // Intro tunnel
+            if (introActive) {
+                ctx.save();
+                ctx.translate(cx, height * .5);
+                ctx.rotate(Math.PI / 4);
+
+                for (let i = 0; i < 13; i++) {
+                    const p = (i / 13 + t * .25) % 1;
+                    const size = 30 + p * p *
+                        Math.max(width, height) * .9;
+
+                    ctx.strokeStyle =
+                        `rgba(88,229,255,${.3 * (1 - p)})`;
+
+                    ctx.strokeRect(-size, -size, size * 2, size * 2);
+                }
+
+                ctx.restore();
+            }
+        }
+
+        /* ==========================================================
+           03. ORIGINAL SVG ICONS
+           ========================================================== */
+
+        function icon(type) {
+            const paths = {
+                root: `
+      <path d="M24 3L42 10V22Q42 35 24 45Q6 35 6 22V10Z"/>
+      <path d="M15 23L22 30L34 16"/>
+    `,
+
+                firmware: `
+      <rect x="9" y="9" width="30" height="30" rx="4"/>
+      <rect x="15" y="15" width="18" height="18" rx="2"/>
+      <path d="M16 3V9M24 3V9M32 3V9
+               M16 39V45M24 39V45M32 39V45
+               M3 16H9M3 24H9M3 32H9
+               M39 16H45M39 24H45M39 32H45"/>
+    `,
+
+                uefi: `
+      <path d="M4 15L24 5L44 15L24 25Z"/>
+      <path d="M4 24L24 34L44 24M4 33L24 43L44 33"/>
+    `,
+
+                option: `
+      <rect x="5" y="9" width="38" height="27" rx="3"/>
+      <rect x="11" y="15" width="13" height="13" rx="2"/>
+      <path d="M29 16H37M29 23H37M13 36V43
+               M20 36V43M27 36V43M34 36V43"/>
+    `,
+
+                loader: `
+      <path d="M9 5H31L40 14V43H9Z"/>
+      <path d="M30 5V15H40M15 23H33M15 29H33M15 35H27"/>
+    `,
+
+                kernel: `
+      <rect x="4" y="6" width="40" height="36" rx="4"/>
+      <path d="M4 15H44M10 10H12M17 10H19
+               M12 23L19 29L12 35M24 35H35"/>
+    `,
+
+                lock: `
+      <rect x="9" y="20" width="30" height="23" rx="5"/>
+      <path d="M15 20V14A9 9 0 0 1 33 14V20"/>
+      <circle cx="24" cy="30" r="3"/>
+      <path d="M24 33V37"/>
+    `,
+
+                allow: `
+      <path d="M8 25L19 36L40 13"
+            stroke-width="4"/>
+    `,
+
+                deny: `
+      <path d="M12 12L36 36M36 12L12 36"
+            stroke-width="4"/>
+    `
+            };
+
+            return `
+    <svg viewBox="0 0 48 48" fill="none"
+         stroke="currentColor"
+         stroke-width="2.1"
+         stroke-linecap="round"
+         stroke-linejoin="round"
+         aria-hidden="true">
+      ${paths[type] || paths.firmware}
+    </svg>
+  `;
+        }
+
+        /* ==========================================================
+           04. REFERENCE PLATFORM
+        
+           These objects are educational data, not actual firmware.
+           ========================================================== */
+
+        const devices = {
+            rom: {
+                name: "Boot ROM",
+                icon: "root"
+            },
+
+            initial: {
+                name: "初始韌體",
+                icon: "firmware"
+            },
+
+            uefi: {
+                name: "UEFI",
+                icon: "uefi"
+            },
+
+            option: {
+                name: "Option ROM",
+                icon: "option"
+            },
+
+            loader: {
+                name: "OS Loader",
+                icon: "loader"
+            },
+
+            kernel: {
+                name: "OS 核心",
+                icon: "kernel"
+            }
+        };
+
+        const chapters = [
+            {
+                name: "硬體信任根",
+                short: "信任起點",
+                code: "TRUST ANCHOR",
+
+                detail: `
+      <h3>第一個程式由誰驗證？</h3>
+
+      <p>
+        本例以不可修改的 Boot ROM 作為預先成立的信任起點。
+        它不依賴尚未驗證的外部韌體來證明自己值得信任。
+      </p>
+
+      <h3>硬體提供兩項起始條件</h3>
+
+      <ul>
+        <li>不可修改的早期驗證程式碼。</li>
+        <li>受到硬體保護的受信任公鑰摘要。</li>
+      </ul>
+
+      <code class="formula">Boot ROM: trusted by construction
+
+Fuse:
+  TrustedKeyHash = 8A31…D02F</code>
+
+      <p>
+        受信任公鑰摘要是接下來建立公鑰信任時的參考值，
+        並不是整個韌體映像的內容摘要。
+      </p>
+
+      <div class="notice">
+        架構假設：真實平台可能使用處理器內部驗證邏輯、
+        安全處理器、受保護的早期開機元件或其他信任根。
+        此處的 Boot ROM 與 Fuse 是參考模型，
+        不是所有 PC 的固定硬體配置。
+      </div>
+    `
+            },
+
+            {
+                name: "初始韌體區塊",
+                short: "初始韌體",
+                code: "INITIAL FIRMWARE",
+
+                detail: `
+      <h3>先確立驗證用的公鑰</h3>
+
+      <code class="formula">H(EncodedPublicKey)
+  == HardwareTrustedKeyHash</code>
+
+      <p>
+        本例對規定格式的候選公鑰計算摘要，
+        再與硬體保護的參考摘要比對。
+        只有符合條件的公鑰才具備後續驗證資格。
+      </p>
+
+      <h3>再驗證受簽署的 Manifest</h3>
+
+      <code class="formula">Signed Manifest:
+  ImageDigest
+  SecurityVersion
+  ImageIdentity
+  SecurityMetadata
+
+Verify(
+  TrustedPublicKey,
+  Manifest,
+  Signature
+) == VALID</code>
+
+      <p>
+        此處假設 Manifest 包含必要的映像識別資訊、
+        受保護範圍、內容摘要及安全版本。
+      </p>
+
+      <h3>確認映像內容</h3>
+
+      <code class="formula">H(ActualImage)
+  == AuthenticatedManifest.ImageDigest</code>
+
+      <h3>最後檢查安全版本</h3>
+
+      <code class="formula">Authenticated SVN ≥ Protected Minimum SVN</code>
+
+      <p>
+        本例最低安全版本是 5。
+        SVN 7 可以通過，SVN 3 則被拒絕。
+        最低版本儲存與更新機制也必須受到保護。
+      </p>
+
+      <div class="notice">
+        Anti-rollback 是本參考平台另外提供的機制，
+        並不是所有 UEFI Secure Boot 實作
+        都自動具有的功能。
+      </div>
+    `
+            },
+
+            {
+                name: "其餘 UEFI 韌體",
+                short: "UEFI 韌體",
+                code: "PLATFORM FIRMWARE",
+
+                detail: `
+      <h3>已受信任的程式驗證下一段程式</h3>
+
+      <p>
+        初始韌體完成驗證後，取得執行權限。
+        在本模型中，它接著驗證其餘平台韌體。
+      </p>
+
+      <h3>簽章正確，內容仍可能不符</h3>
+
+      <code class="formula">Manifest Signature → VALID
+
+Expected Image Digest:
+  A81C…72F0
+
+Actual Image Digest:
+  A81C…72F0 → MATCH
+  93BD…115E → MISMATCH</code>
+
+      <p>
+        Manifest 的簽章保護了其中描述的預期內容，
+        還必須另外確認準備執行的實際映像符合這份描述。
+      </p>
+
+      <h3>驗證與執行必須指向相同內容</h3>
+
+      <p>
+        實際安全設計也需要確保經過驗證的程式碼，
+        在執行前與執行時維持適當的完整性保護。
+        這個動畫將複雜的載入與記憶體保護流程抽象化。
+      </p>
+
+      <div class="notice">
+        平台韌體自身的驗證與 UEFI Secure Boot
+        的映像政策屬於不同責任層次。
+        此處使用 Signed Manifest 作為教學實作，
+        不代表所有平台必須採用同一種格式。
+      </div>
+    `
+            },
+
+            {
+                name: "UEFI Secure Boot",
+                short: "Secure Boot",
+                code: "UEFI SECURE BOOT",
+
+                detail: `
+      <h3>這一層開始依映像安全政策決定是否放行</h3>
+
+      <p>
+        UEFI 對適用的 UEFI 映像進行授權判斷。
+        本例包含一個 UEFI Option ROM 驅動程式，
+        以及一個 OS Loader。
+      </p>
+
+      <h3>兩者是獨立的映像</h3>
+
+      <code class="formula">UEFI
+  ├─ Verify Option ROM driver
+  │    └─ Start → Return to UEFI
+  │
+  └─ Verify OS Loader
+       └─ Start → OS boot sequence</code>
+
+      <p>
+        Option ROM 的處理可能發生在不同初始化時點。
+        本例採用一個完成初始化後將控制權交還
+        UEFI 的驅動程式。
+      </p>
+
+      <h3>db 與 dbx</h3>
+
+      <ul>
+        <li>
+          db：允許的憑證、映像雜湊等授權項目。
+        </li>
+        <li>
+          dbx：禁止的映像雜湊、憑證或適用的撤銷項目。
+        </li>
+      </ul>
+
+      <code class="formula">Conceptual authorization:
+
+Applicable dbx denial?
+  YES → DENY
+
+Authorized under db policy?
+  YES → ALLOW
+  NO  → DENY</code>
+
+      <p>
+        本動畫採用先呈現撤銷檢查，
+        再呈現授權檢查的教學決策順序。
+        實際內部的解析、簽章驗證及政策評估
+        不一定依照相同順序實作。
+      </p>
+
+      <h3>已撤銷的簽章情境</h3>
+
+      <p>
+        本例 OS Loader 的簽章在密碼學上仍有效，
+        但其簽署憑證符合適用的 dbx 禁止項目，
+        且沒有適用的例外，因此拒絕執行。
+      </p>
+
+      <div class="notice">
+        實際授權與撤銷規則涉及映像格式、憑證鏈、
+        資料庫項目種類以及適用政策。
+        本例假設 Secure Boot 已啟用、
+        正常配置，且目前映像受相關政策管轄。
+      </div>
+    `
+            },
+
+            {
+                name: "OS Loader 驗證核心",
+                short: "OS 核心",
+                code: "OS INTEGRITY",
+
+                detail: `
+      <h3>驗證責任已經移交給作業系統</h3>
+
+      <p>
+        UEFI 允許特定 OS Loader 執行，
+        不代表後續所有 OS 元件也自動取得信任。
+      </p>
+
+      <code class="formula">UEFI policy
+  → Authorized OS Loader
+
+OS boot policy
+  → Authorized OS Kernel</code>
+
+      <p>
+        本例由 OS Loader 使用作業系統定義的
+        信任來源與安全政策，驗證核心內容與授權。
+      </p>
+
+      <h3>安全開機能保證什麼？</h3>
+
+      <p>
+        在既定信任假設成立的前提下，
+        它能限制目前啟動路徑執行未獲授權、
+        完整性不符或遭適用政策拒絕的程式碼。
+      </p>
+
+      <h3>不能保證什麼？</h3>
+
+      <ul>
+        <li>合法簽署的元件一定沒有任何漏洞。</li>
+        <li>系統啟動後，每一個程式都安全。</li>
+        <li>所有資料都具有機密性保護。</li>
+      </ul>
+
+      <div class="notice">
+        OS 驗證架構依作業系統而異。
+        可能採用多層載入器、統一核心映像、
+        額外憑證資料庫或其他完整性政策。
+        本例顯示其中一種可延續信任鏈的設計。
+      </div>
+    `
+            }
+        ];
+
+        /* ==========================================================
+           05. ATTACK SCENARIOS
+        
+           These are fixed demonstration outcomes.
+           No real firmware is changed.
+           ========================================================== */
+
+        const attacks = {
+            swap: {
+                target: "key-hash",
+                title: "這把公鑰不受硬體信任",
+                code: "DEMO-KEY-01",
+                reason: "候選公鑰的雜湊與熔絲中的指紋不同。",
+                explanation:
+                    "不是任何能驗證簽章的公鑰都值得信任。硬體只接受符合既定參考指紋的公鑰，因此後續簽章驗證不會使用這把替換過的公鑰。",
+                evidence: [
+                    ["硬體參考摘要", "8A31…D02F"],
+                    ["候選公鑰摘要", "42BC…81E9"],
+                    ["比對結果", "MISMATCH"]
+                ]
+            },
+
+            rollback: {
+                target: "svn",
+                title: "簽章正確，但版本太舊",
+                code: "DEMO-SVN-02",
+                reason: "安全版本號 3 低於平台允許的最低版本 5。",
+                explanation:
+                    "舊版韌體可能確實由受信任的金鑰簽署，但安全版本已不符合目前政策。防降版機制獨立於簽章驗證，拒絕這次啟動。",
+                evidence: [
+                    ["Manifest 簽章", "VALID"],
+                    ["最低允許版本", "SVN 5"],
+                    ["實際安全版本", "SVN 3 < 5"]
+                ]
+            },
+
+            tamper: {
+                target: "uefi-digest",
+                title: "簽章沒壞，但映像內容變了",
+                code: "DEMO-IMG-03",
+                reason: "實際韌體雜湊與已簽署清單中的摘要不符。",
+                explanation:
+                    "Manifest 仍保有有效簽章，但實際韌體已經不是這份清單所描述的內容。完整性比對失敗，因此初始韌體不會執行它。",
+                evidence: [
+                    ["Manifest 簽章", "VALID"],
+                    ["預期映像摘要", "A81C…72F0"],
+                    ["實際映像摘要", "93BD…115E"]
+                ]
+            },
+
+            revoked: {
+                target: "loader-dbx",
+                title: "以前受信任，現在已撤銷",
+                code: "DEMO-DBX-04",
+                reason: "OS Loader 的簽署憑證符合本例的 dbx 禁止項目。",
+                explanation:
+                    "簽章本身仍然有效，不代表目前政策依然允許它。這份載入器符合適用的撤銷規則，因此 UEFI 不會把控制權交給它。",
+                evidence: [
+                    ["數位簽章", "VALID"],
+                    ["撤銷政策要求", "NO DENY MATCH"],
+                    ["實際撤銷結果", "dbx MATCH"]
+                ]
+            }
+        };
+
+        /* ==========================================================
+           06. EVENT SCRIPT
+        
+           Event kinds:
+             root     - use the pre-established trust anchor
+             check    - perform a policy/integrity check
+             transfer - transfer control AFTER successful verification
+             return   - return to a previously trusted caller
+        
+           Each event carries a fixed visual and educational model.
+           ========================================================== */
+
+        const script = [
+
+            // CHAPTER 1
+
+            {
+                id: "root",
+                chapter: 0,
+                kind: "root",
+                duration: 3.8,
+                source: "rom",
+                target: "rom",
+                check: "使用不可修改的信任程式碼",
+                title: "第一個程式，不能無限往前找",
+                text:
+                    "電腦開機時，總得有一個起點。本例從硬體內不可修改的 Boot ROM 開始。",
+                gate: "信任起點",
+                evidence: [
+                    ["起始程式碼", "BOOT ROM"],
+                    ["信任依據", "HARDWARE ROOT"]
+                ],
+                explain:
+                    "Boot ROM 是這個模型事先成立的信任假設。它不是透過自己驗證自己來取得信任。"
+            },
+
+            {
+                id: "fuse",
+                chapter: 0,
+                kind: "root",
+                duration: 3.6,
+                source: "rom",
+                target: "rom",
+                check: "取得硬體保護的參考指紋",
+                title: "硬體保存了一枚永久指紋",
+                text:
+                    "熔絲 Fuse 保存受信任公鑰的雜湊。接下來，Boot ROM 就能辨認韌體提供的公鑰是否正確。",
+                gate: "硬體參考值",
+                evidence: [
+                    ["參考資料", "PUBLIC KEY HASH"],
+                    ["Fuse 儲存值", "8A31…D02F"]
+                ],
+                explain:
+                    "這枚指紋是公鑰的摘要，不是整份韌體的摘要，也不是數位簽章。"
+            },
+
+            // CHAPTER 2
+
+            {
+                id: "key-hash",
+                chapter: 1,
+                kind: "check",
+                duration: 3.8,
+                source: "rom",
+                target: "initial",
+                check: "公鑰雜湊比對",
+                title: "這是我們信任的那把鑰匙嗎？",
+                text:
+                    "Boot ROM 先計算候選公鑰的指紋，再與硬體熔絲中的指紋比對。",
+                gate: "公鑰指紋",
+                evidence: [
+                    ["硬體參考摘要", "8A31…D02F"],
+                    ["候選公鑰摘要", "8A31…D02F"]
+                ],
+                explain:
+                    "公鑰能驗證簽章，不代表它本身就值得信任。必須先確認這把公鑰是硬體所接受的。"
+            },
+
+            {
+                id: "initial-signature",
+                chapter: 1,
+                kind: "check",
+                duration: 3.7,
+                source: "rom",
+                target: "initial",
+                check: "Manifest 簽章驗證",
+                title: "這份韌體清單有被授權嗎？",
+                text:
+                    "現在使用已確認的公鑰，驗證描述初始韌體內容與版本的 Manifest 數位簽章。",
+                gate: "數位簽章",
+                evidence: [
+                    ["受簽署資料", "MANIFEST"],
+                    ["簽章驗證", "VALID"]
+                ],
+                explain:
+                    "Manifest 像一張有授權簽署的出貨清單。先確認清單可信，才能使用裡面的內容摘要。"
+            },
+
+            {
+                id: "initial-digest",
+                chapter: 1,
+                kind: "check",
+                duration: 3.5,
+                source: "rom",
+                target: "initial",
+                check: "初始韌體內容完整性",
+                title: "貨物與清單相符嗎？",
+                text:
+                    "Boot ROM 計算實際初始韌體的內容雜湊，確認與已驗證的 Manifest 相符。",
+                gate: "內容比對",
+                evidence: [
+                    ["預期映像摘要", "B217…D91A"],
+                    ["實際映像摘要", "B217…D91A"]
+                ],
+                explain:
+                    "清單的簽章有效，只代表清單受到保護。實際準備執行的內容也必須符合清單。"
+            },
+
+            {
+                id: "svn",
+                chapter: 1,
+                kind: "check",
+                duration: 3.8,
+                source: "rom",
+                target: "initial",
+                check: "平台防降版政策",
+                title: "是真的，還要夠新",
+                text:
+                    "即使舊版韌體具有有效簽章，本平台仍會檢查受保護的安全版本號 SVN。",
+                gate: "版本政策",
+                evidence: [
+                    ["最低允許版本", "SVN 5"],
+                    ["韌體安全版本", "SVN 7"],
+                    ["判斷條件", "7 ≥ 5"]
+                ],
+                explain:
+                    "安全版本號與一般產品版號不一定相同。防降版是這個參考平台額外提供的保護。"
+            },
+
+            {
+                id: "start-initial",
+                chapter: 1,
+                kind: "transfer",
+                duration: 2.2,
+                source: "rom",
+                target: "initial",
+                check: "移交控制權給初始韌體",
+                title: "通過所有檢查，現在才執行",
+                text:
+                    "第一次控制權移交開始。初始韌體已取得授權，Boot ROM 可以把控制權交給它。",
+                gate: "允許執行",
+                evidence: [
+                    ["驗證狀態", "ALL CHECKS PASS"],
+                    ["交棒目標", "INITIAL FW"]
+                ],
+                explain:
+                    "請注意白色光球：直到所有必要檢查通過，它才會穿越驗證閘門。",
+                measure: "初始韌體映像 · ROM 量測"
+            },
+
+            // CHAPTER 3
+
+            {
+                id: "uefi-signature",
+                chapter: 2,
+                kind: "check",
+                duration: 3.8,
+                source: "initial",
+                target: "uefi",
+                check: "後續韌體 Manifest 簽章",
+                title: "上一層，開始驗證下一層",
+                text:
+                    "初始韌體已經受信任。現在由它檢查其餘 UEFI 韌體的授權清單。",
+                gate: "清單簽章",
+                evidence: [
+                    ["驗證者", "INITIAL FW"],
+                    ["Manifest 簽章", "VALID"]
+                ],
+                explain:
+                    "不需要讓所有程式一開始就受到信任。上一個可信任元件，可以建立下一段受保護的信任關係。"
+            },
+
+            {
+                id: "uefi-digest",
+                chapter: 2,
+                kind: "check",
+                duration: 4.2,
+                source: "initial",
+                target: "uefi",
+                check: "後續韌體內容完整性",
+                title: "有簽章，就代表內容一定沒變嗎？",
+                text:
+                    "還不夠。初始韌體必須確認實際 UEFI 韌體內容符合已簽署的預期摘要。",
+                gate: "映像完整性",
+                evidence: [
+                    ["Manifest 簽章", "VALID"],
+                    ["預期映像摘要", "A81C…72F0"],
+                    ["實際映像摘要", "A81C…72F0"]
+                ],
+                explain:
+                    "這裡驗證的是 Signed Manifest 與實際內容的關係。任何不符合受保護清單的內容，都不能直接取得執行權。"
+            },
+
+            {
+                id: "start-uefi",
+                chapter: 2,
+                kind: "transfer",
+                duration: 2.2,
+                source: "initial",
+                target: "uefi",
+                check: "移交控制權給 UEFI",
+                title: "UEFI 開始接手",
+                text:
+                    "其餘平台韌體符合授權及完整性要求。現在可以執行 UEFI 初始化與映像管理流程。",
+                gate: "允許執行",
+                evidence: [
+                    ["韌體完整性", "MATCH"],
+                    ["交棒目標", "UEFI"]
+                ],
+                explain:
+                    "這裡的韌體驗證與稍後 UEFI Secure Boot 對可執行映像的授權，是不同責任層次。",
+                measure: "UEFI 韌體映像 · 初始韌體量測"
+            },
+
+            // CHAPTER 4A — Option ROM branch
+
+            {
+                id: "option-policy",
+                chapter: 3,
+                kind: "check",
+                duration: 3.8,
+                source: "uefi",
+                target: "option",
+                check: "Option ROM 授權及撤銷政策",
+                title: "擴充裝置的程式也要接受檢查",
+                text:
+                    "某個裝置提供了 UEFI 驅動程式。UEFI 必須先依照適用的 db 與 dbx 政策，判斷是否允許它執行。",
+                gate: "映像政策",
+                evidence: [
+                    ["適用 dbx 禁止項目", "NO MATCH"],
+                    ["db 授權政策", "AUTHORIZED"]
+                ],
+                explain:
+                    "UEFI Option ROM 驅動程式是獨立的可執行映像。這個示例假設它已獲授權且未遭禁止。"
+            },
+
+            {
+                id: "start-option",
+                chapter: 3,
+                kind: "transfer",
+                duration: 2.1,
+                source: "uefi",
+                target: "option",
+                check: "啟動已授權的裝置驅動程式",
+                title: "裝置驅動程式開始初始化",
+                text:
+                    "映像政策允許執行。UEFI 暫時將控制權交給這個裝置驅動程式。",
+                gate: "允許執行",
+                evidence: [
+                    ["映像類型", "UEFI DRIVER"],
+                    ["授權結果", "ALLOW"]
+                ],
+                explain:
+                    "這是獨立的裝置初始化分支。執行裝置驅動程式，不代表它會直接啟動作業系統。",
+                measure: "UEFI Option ROM 驅動程式 · UEFI 量測"
+            },
+
+            {
+                id: "return-option",
+                chapter: 3,
+                kind: "return",
+                duration: 2.2,
+                source: "uefi",
+                target: "option",
+                check: "裝置初始化完成，返回 UEFI",
+                title: "初始化完成，控制權返回 UEFI",
+                text:
+                    "本例的 Option ROM 驅動程式完成初始化，把控制權交還原本的 UEFI 呼叫端。",
+                gate: "返回呼叫端",
+                evidence: [
+                    ["裝置初始化", "COMPLETE"],
+                    ["返回位置", "UEFI"]
+                ],
+                explain:
+                    "這不是重新驗證 UEFI 的過程，而是正常返回已經受信任的呼叫端。"
+            },
+
+            // CHAPTER 4B — OS Loader policy
+
+            {
+                id: "loader-signature",
+                chapter: 3,
+                kind: "check",
+                duration: 3.4,
+                source: "uefi",
+                target: "loader",
+                check: "OS Loader 簽章有效性",
+                title: "輪到真正的開機載入器",
+                text:
+                    "本例的 OS Loader 使用數位簽章。UEFI 檢查其簽章與映像內容的關係。",
+                gate: "簽章有效性",
+                evidence: [
+                    ["映像類型", "UEFI APPLICATION"],
+                    ["數位簽章", "VALID"]
+                ],
+                explain:
+                    "簽章在數學上有效，仍不代表它符合目前的信任與撤銷政策。"
+            },
+
+            {
+                id: "loader-dbx",
+                chapter: 3,
+                kind: "check",
+                duration: 4,
+                source: "uefi",
+                target: "loader",
+                check: "OS Loader 的 dbx 撤銷檢查",
+                title: "昨天被允許，今天仍然可以嗎？",
+                text:
+                    "UEFI 檢查這份載入器是否符合禁止或撤銷政策。已經遭撤銷的授權不能只靠有效簽章重新取得信任。",
+                gate: "dbx 撤銷",
+                evidence: [
+                    ["數位簽章", "VALID"],
+                    ["適用 dbx 項目", "NO MATCH"]
+                ],
+                explain:
+                    "dbx 可以包含遭禁止的映像雜湊、憑證或其他適用撤銷項目。本例檢查簽署憑證的禁止政策。"
+            },
+
+            {
+                id: "loader-db",
+                chapter: 3,
+                kind: "check",
+                duration: 3.8,
+                source: "uefi",
+                target: "loader",
+                check: "OS Loader 的 db 授權檢查",
+                title: "沒有被禁止，也必須確實獲准",
+                text:
+                    "本例由 db 中的受信任憑證建立映像授權。只有符合完整政策的載入器才能啟動。",
+                gate: "db 授權",
+                evidence: [
+                    ["適用 dbx 禁止項目", "NO MATCH"],
+                    ["db 信任來源", "AUTHORIZED"]
+                ],
+                explain:
+                    "db 也可能直接包含允許的映像雜湊。PK 和 KEK 主要用來管理更新權限，不是這裡的直接映像信任資料庫。"
+            },
+
+            {
+                id: "start-loader",
+                chapter: 3,
+                kind: "transfer",
+                duration: 2.3,
+                source: "uefi",
+                target: "loader",
+                check: "移交控制權給 OS Loader",
+                title: "平台把責任交給作業系統",
+                text:
+                    "OS Loader 符合本例的 UEFI Secure Boot 政策，現在才可以取得控制權。",
+                gate: "允許執行",
+                evidence: [
+                    ["UEFI 映像政策", "ALLOW"],
+                    ["交棒目標", "OS LOADER"]
+                ],
+                explain:
+                    "下一個驗證者將是 OS Loader。UEFI 允許載入器執行，不代表整個作業系統已全部通過驗證。",
+                measure: "OS Loader 映像 · UEFI 量測"
+            },
+
+            // CHAPTER 5
+
+            {
+                id: "kernel-integrity",
+                chapter: 4,
+                kind: "check",
+                duration: 4.2,
+                source: "loader",
+                target: "kernel",
+                check: "核心完整性及授權檢查",
+                title: "誰來保護作業系統核心？",
+                text:
+                    "已受信任的 OS Loader 接手，依作業系統自己的信任來源與政策驗證核心。",
+                gate: "核心驗證",
+                evidence: [
+                    ["驗證責任", "OS LOADER"],
+                    ["核心完整性", "VALID"],
+                    ["OS 授權政策", "ALLOW"]
+                ],
+                explain:
+                    "核心驗證不一定直接使用 UEFI 的 db、dbx。不同作業系統可能採用不同的信任資料與啟動設計。"
+            },
+
+            {
+                id: "start-kernel",
+                chapter: 4,
+                kind: "transfer",
+                duration: 2.8,
+                source: "loader",
+                target: "kernel",
+                check: "移交控制權給 OS 核心",
+                title: "最後一次交棒",
+                text:
+                    "核心符合本例的作業系統安全政策。OS Loader 可以將控制權交給核心，完成這條示範信任鏈。",
+                gate: "允許執行",
+                evidence: [
+                    ["OS 開機政策", "PASS"],
+                    ["最終交棒目標", "OS KERNEL"]
+                ],
+                explain:
+                    "從硬體信任根開始，每一段需要建立信任的程式碼，都在取得執行權限之前接受了必要檢查。",
+                measure: "OS 核心映像 · Loader 量測"
+            }
+        ];
+
+        /* ==========================================================
+           07. CHAPTER NAVIGATION
+           ========================================================== */
+
+        const chapterButtons = [];
+
+        chapters.forEach((chapter, index) => {
+            const button = document.createElement("button");
+
+            button.className = "chapter";
+            button.setAttribute(
+                "aria-label",
+                `第 ${index + 1} 章：${chapter.name}，查看技術細節`
+            );
+
+            button.innerHTML = `
+    <span class="number">${pad(index + 1)}</span>
+    <span>
+      <span class="chapter-name">${chapter.short}</span>
+      <span class="chapter-state">WAIT</span>
+    </span>
+  `;
+
+            button.addEventListener("click", () => {
+                showChapter(index);
+            });
+
+            $("journey").appendChild(button);
+            chapterButtons.push(button);
+        });
+
+        /* ==========================================================
+           08. SIMULATION STATE MACHINE
+        
+           Explicit control ownership is independent from the scene
+           currently being inspected.
+        
+           Control ownership changes only when a transfer or return
+           event finishes successfully.
+           ========================================================== */
+
+        const state = {
+            mode: "normal",
+            index: 0,
+            elapsed: 0,
+            playing: false,
+            speed: 1,
+
+            eventComplete: false,
+            finished: false,
+            blocked: false,
+
+            owner: "rom",
+
+            completed: new Set(),
+            authorized: new Set(["rom"]),
+
+            measuredEvents: [],
+
+            route: [],
+            duration: 0
+        };
+
+        let lastFrame = performance.now();
+        let incidentTimer = null;
+        let introTimer = null;
+
+        let renderKey = "";
+        let modalResume = false;
+        let modalNextAction = null;
+
+        function eventNow() {
+            return state.route[state.index];
+        }
+
+        function attackNow() {
+            return attacks[state.mode] || null;
+        }
+
+        function attackForEvent(event) {
+            const attack = attackNow();
+
+            return attack && attack.target === event.id
+                ? attack
+                : null;
+        }
+
+        function createRoute(mode) {
+            const attack = attacks[mode];
+
+            if (!attack) return script.slice();
+
+            const stop = script.findIndex(
+                event => event.id === attack.target
+            );
+
+            return script.slice(0, stop + 1);
+        }
+
+        function elapsedTotal() {
+            let total = state.elapsed;
+
+            for (let i = 0; i < state.index; i++) {
+                total += state.route[i].duration;
+            }
+
+            return total;
+        }
+
+        function recordMeasurement(event) {
+            if (!event.measure) return;
+
+            if (state.measuredEvents.some(item => item.id === event.id)) {
+                return;
+            }
+
+            state.measuredEvents.push({
+                id: event.id,
+                name: event.measure
+            });
+
+            renderMeasurements();
+        }
+
+        /*
+          In this reference model, selected authorized images are
+          measured after authorization and before their Start event.
+        
+          This is one possible model, not a mandatory universal order.
+        */
+
+        function beginEvent(index) {
+            state.index = index;
+            state.elapsed = 0;
+            state.eventComplete = false;
+
+            const event = eventNow();
+
+            if (event.kind === "transfer") {
+                // Prior policy events on this demonstration route passed.
+                state.authorized.add(event.target);
+
+                // Measurement does not participate in the authorization result.
+                recordMeasurement(event);
+            }
+
+            renderAll(true);
+        }
+
+        function completeEvent() {
+            if (state.finished || state.eventComplete) return;
+
+            const event = eventNow();
+
+            state.elapsed = event.duration;
+            state.eventComplete = true;
+
+            const attack = attackForEvent(event);
+
+            if (attack) {
+                state.blocked = true;
+                state.finished = true;
+                state.playing = false;
+
+                // Important: no change to state.owner.
+                renderAll(true);
+                triggerIncident(attack);
+                return;
+            }
+
+            state.completed.add(event.id);
+
+            if (event.kind === "transfer") {
+                state.owner = event.target;
+            }
+
+            if (event.kind === "return") {
+                state.owner = event.source;
+            }
+
+            if (state.index === state.route.length - 1) {
+                state.finished = true;
+                state.playing = false;
+            }
+
+            renderAll(true);
+        }
+
+        function updateSimulation(dt) {
+            if (!state.playing || state.finished || introActive) return;
+
+            if (state.eventComplete) {
+                beginEvent(state.index + 1);
+                return;
+            }
+
+            const event = eventNow();
+
+            state.elapsed += dt * state.speed;
+
+            if (state.elapsed >= event.duration) {
+                completeEvent();
+            }
+        }
+
+        function resetSimulation(mode = state.mode, autoplay = true) {
+            clearTimeout(incidentTimer);
+
+            $("incident").hidden = true;
+            $("impact").classList.remove("hit");
+            $("cinema").classList.remove("shake");
+            $("shockwave").classList.remove("fire");
+
+            state.mode = mode;
+
+            state.index = 0;
+            state.elapsed = 0;
+
+            state.playing = autoplay && !introActive;
+
+            state.eventComplete = false;
+            state.finished = false;
+            state.blocked = false;
+
+            state.owner = "rom";
+
+            state.completed = new Set();
+            state.authorized = new Set(["rom"]);
+
+            state.measuredEvents = [];
+
+            state.route = createRoute(mode);
+
+            state.duration = state.route.reduce(
+                (sum, event) => sum + event.duration,
+                0
+            );
+
+            document.querySelectorAll(".scenario").forEach(button => {
+                const selected = button.dataset.mode === mode;
+
+                button.classList.toggle("selected", selected);
+                button.setAttribute("aria-pressed", String(selected));
+            });
+
+            lastFrame = performance.now();
+            renderKey = "";
+
+            renderMeasurements();
+            beginEvent(0);
+        }
+
+        function togglePlay() {
+            if (introActive || $("dialog").open) return;
+
+            if (state.finished) {
+                resetSimulation(state.mode, true);
+                return;
+            }
+
+            state.playing = !state.playing;
+
+            lastFrame = performance.now();
+            renderAll(true);
+        }
+
+        function singleStep() {
+            if (introActive || $("dialog").open || state.finished) return;
+
+            state.playing = false;
+
+            if (state.eventComplete) {
+                beginEvent(state.index + 1);
+            }
+
+            completeEvent();
+            renderAll(true);
+        }
+
+        /* ==========================================================
+           09. RENDER CHAPTERS
+           ========================================================== */
+
+        function chapterComplete(index) {
+            const chapterEvents = script.filter(
+                event => event.chapter === index
+            );
+
+            return chapterEvents.every(
+                event => state.completed.has(event.id)
+            );
+        }
+
+        function renderChapters() {
+            const current = eventNow();
+
+            chapterButtons.forEach((button, index) => {
+                let status = "pending";
+                let number = pad(index + 1);
+                let label = "WAIT";
+
+                if (chapterComplete(index)) {
+                    status = "passed";
+                    number = "✓";
+                    label = "PASS";
+                } else if (index === current.chapter) {
+                    if (state.blocked) {
+                        status = "failed";
+                        number = "×";
+                        label = "DENY";
+                    } else {
+                        status = "active";
+                        label = "ACTIVE";
+                    }
+                }
+
+                button.className = "chapter " + status;
+
+                button.querySelector(".number").textContent = number;
+                button.querySelector(".chapter-state").textContent = label;
+
+                if (index === current.chapter) {
+                    button.setAttribute("aria-current", "step");
+                } else {
+                    button.removeAttribute("aria-current");
+                }
+            });
+        }
+
+        /* ==========================================================
+           10. CINEMATIC CONTROL OWNERSHIP
+           ========================================================== */
+
+        function renderScene() {
+            const event = eventNow();
+            const attack = attackForEvent(event);
+
+            const source = devices[event.source];
+            const target = devices[event.target];
+
+            const root = event.kind === "root";
+
+            const authorized =
+                event.kind === "transfer" ||
+                event.kind === "return";
+
+            const completedSuccessfully =
+                state.finished && !state.blocked;
+
+            const scene = $("scene");
+
+            scene.className =
+                "scene" +
+                (root ? " scene-root" : "") +
+                (authorized ? " allowed" : "") +
+                (state.blocked ? " blocked" : "") +
+                (completedSuccessfully ? " complete" : "");
+
+            $("leftIcon").innerHTML = icon(source.icon);
+            $("rightIcon").innerHTML = icon(target.icon);
+
+            $("leftName").textContent = source.name;
+            $("rightName").textContent = target.name;
+
+            $("leftDevice").className = "device left trusted";
+
+            let targetClass = "checking";
+
+            if (authorized) targetClass = "trusted";
+            if (state.blocked) targetClass = "denied";
+
+            $("rightDevice").className =
+                "device right " + targetClass;
+
+            $("leftState").textContent =
+                root
+                    ? "預先信任的起點"
+                    : state.owner === event.source
+                        ? "控制權持有者"
+                        : "已受信任";
+
+            $("rightState").textContent =
+                state.blocked
+                    ? "拒絕，未執行"
+                    : state.owner === event.target && !root
+                        ? "已取得控制權"
+                        : authorized
+                            ? "已獲授權"
+                            : "尚未執行";
+
+            let gateType = "lock";
+            let gateClass = "";
+            let gateLabel = event.gate;
+
+            if (authorized) {
+                gateType = "allow";
+                gateClass = "ok";
+            }
+
+            if (state.blocked) {
+                gateType = "deny";
+                gateClass = "bad";
+                gateLabel = "拒絕執行";
+            }
+
+            $("gate").className = "gate " + gateClass;
+            $("gate").innerHTML = icon(gateType);
+            $("gateLabel").textContent = gateLabel;
+
+            let caption = "VERIFY FIRST · EXECUTE LATER";
+
+            if (root) caption = "HARDWARE ROOT OF TRUST";
+
+            if (event.kind === "transfer") {
+                caption = "AUTHORIZED · CONTROL TRANSFER";
+            }
+
+            if (event.kind === "return") {
+                caption = "RETURN TO TRUSTED CALLER";
+            }
+
+            if (state.blocked) {
+                caption = "EXECUTION DENIED";
+            }
+
+            if (completedSuccessfully) {
+                caption = "CHAIN OF TRUST ESTABLISHED";
+            }
+
+            $("sceneCaption").textContent = caption;
+
+            let bottom = "白色光球代表控制權，仍留在驗證者手中";
+
+            if (root) {
+                bottom = "控制權從硬體指定的信任起點開始";
+            }
+
+            if (event.kind === "transfer") {
+                bottom = state.eventComplete
+                    ? "控制權移交完成"
+                    : "所有必要檢查已通過，允許控制權移交";
+            }
+
+            if (event.kind === "return") {
+                bottom = "裝置驅動程式返回已受信任的呼叫端";
+            }
+
+            if (state.blocked) {
+                bottom = "驗證失敗，控制權沒有交給被拒絕的元件";
+            }
+
+            if (completedSuccessfully) {
+                bottom = "OS 核心取得控制權，示範啟動路徑完成";
+            }
+
+            $("sceneBottom").textContent = bottom;
+
+            $("branch").hidden = event.chapter !== 3;
+
+            $("owner").textContent = devices[state.owner].name;
+
+            if (
+                !state.eventComplete &&
+                (event.kind === "transfer" || event.kind === "return")
+            ) {
+                const destination = event.kind === "return"
+                    ? devices[event.source].name
+                    : devices[event.target].name;
+
+                $("owner").textContent =
+                    devices[state.owner].name + " → " + destination;
+            }
+
+            if (state.blocked && attack) {
+                $("title").textContent = attack.title;
+                $("narration").textContent = attack.reason;
+            }
+        }
+
+        function renderControlOrb() {
+            const event = eventNow();
+
+            let position = 20;
+
+            if (event.kind === "root") {
+                position = 50;
+            }
+
+            if (event.kind === "transfer") {
+                let fraction = state.elapsed / event.duration;
+
+                if (reducedMotion) {
+                    fraction = state.eventComplete ? 1 : 0;
+                }
+
+                position = 20 + 60 * ease(fraction);
+            }
+
+            if (event.kind === "return") {
+                let fraction = state.elapsed / event.duration;
+
+                if (reducedMotion) {
+                    fraction = state.eventComplete ? 1 : 0;
+                }
+
+                position = 80 - 60 * ease(fraction);
+            }
+
+            // During a failed check, the orb remains with the verifier.
+            if (state.blocked) {
+                position = 20;
+            }
+
+            $("controlOrb").style.left = position + "%";
+        }
+
+        /* ==========================================================
+           11. LIVE INSPECTOR
+           ========================================================== */
+
+        function renderCheckList() {
+            const current = eventNow();
+
+            const chapterEvents = script.filter(
+                event => event.chapter === current.chapter
+            );
+
+            const currentIndex = chapterEvents.findIndex(
+                event => event.id === current.id
+            );
+
+            $("stepCount").textContent =
+                `${pad(currentIndex + 1)} / ${pad(chapterEvents.length)}`;
+
+            $("inspectorTitle").textContent =
+                current.chapter === 0
+                    ? "信任起點初始化"
+                    : "本層驗證與交棒";
+
+            const list = $("checkList");
+
+            list.innerHTML = "";
+
+            chapterEvents.forEach(event => {
+                let status = "";
+                let symbol = "○";
+                let text = "WAIT";
+
+                if (state.completed.has(event.id)) {
+                    status = "ok";
+                    symbol = "✓";
+
+                    text =
+                        event.kind === "transfer" ||
+                            event.kind === "return"
+                            ? "DONE"
+                            : "PASS";
+                } else if (event.id === current.id) {
+                    if (state.blocked) {
+                        status = "bad";
+                        symbol = "×";
+                        text = "FAIL";
+                    } else {
+                        status = "running";
+                        symbol = "◈";
+
+                        text = event.kind === "transfer"
+                            ? "MOVE"
+                            : event.kind === "return"
+                                ? "RETURN"
+                                : "ACTIVE";
+                    }
+                } else if (state.blocked) {
+                    text = "SKIP";
+                }
+
+                const row = document.createElement("div");
+
+                row.className = "check " + status;
+
+                row.innerHTML = `
+      <span class="symbol">${symbol}</span>
+      <span class="check-name">${event.check}</span>
+      <span class="check-status">${text}</span>
+    `;
+
+                list.appendChild(row);
+            });
+        }
+
+        function renderEvidence() {
+            const event = eventNow();
+            const attack = attackForEvent(event);
+
+            let data = event.evidence;
+
+            $("evidence").className = "evidence";
+            $("evidenceTitle").textContent = "本項檢查 · 示意證據";
+
+            if (state.blocked && attack) {
+                data = attack.evidence;
+
+                $("evidence").className = "evidence failed";
+
+                $("evidenceTitle").textContent =
+                    "教學診斷 " + attack.code;
+            } else if (attack && !state.eventComplete) {
+                // Do not display a false successful result before a denial.
+                data = attack.evidence.map((row, index) => {
+                    if (index === attack.evidence.length - 1) {
+                        return [row[0], "CHECKING…"];
+                    }
+
+                    // For a key replacement, do not reveal the supplied value
+                    // until the comparison is completed.
+                    if (state.mode === "swap" && index === 1) {
+                        return [row[0], "READING…"];
+                    }
+
+                    return row;
+                });
+            }
+
+            if (!state.eventComplete &&
+                !attack &&
+                event.kind === "check") {
+
+                data = data.map(([name, value]) => {
+                    if ([
+                        "VALID",
+                        "AUTHORIZED",
+                        "ALLOW",
+                        "NO MATCH",
+                        "7 ≥ 5"
+                    ].includes(value)) {
+                        return [name, "CHECKING…"];
+                    }
+
+                    return [name, value];
+                });
+            }
+
+            // Concise visual values for the older authenticated image.
+            if (state.mode === "rollback" &&
+                event.id === "initial-digest") {
+                data = [
+                    ["預期舊版映像摘要", "D573…418C"],
+                    ["實際舊版映像摘要", "D573…418C"]
+                ];
+            }
+
+            const rows = $("evidenceRows");
+
+            rows.innerHTML = "";
+
+            for (const [label, value] of data) {
+                const row = document.createElement("div");
+
+                row.className = "evidence-row";
+
+                const key = document.createElement("span");
+                const val = document.createElement("strong");
+
+                key.textContent = label;
+                val.textContent = value;
+
+                row.append(key, val);
+                rows.appendChild(row);
+            }
+        }
+
+        function renderStory() {
+            const event = eventNow();
+
+            const chapter = chapters[event.chapter];
+
+            $("chapterCode").textContent =
+                `CHAPTER ${pad(event.chapter + 1)} / ${chapter.code}`;
+
+            $("title").textContent = event.title;
+            $("narration").textContent = event.text;
+
+            $("mainBadge").className = "badge";
+
+            let status =
+                event.kind === "root" ? "TRUST ANCHOR" :
+                    event.kind === "transfer" ? "HANDOFF" :
+                        event.kind === "return" ? "RETURNING" :
+                            "VERIFYING";
+
+            if (!state.playing) status = "PAUSED";
+
+            if (state.eventComplete && !state.finished) {
+                status = "COMPLETE";
+                $("mainBadge").className = "badge ok";
+            }
+
+            $("mainBadge").textContent = status;
+
+            $("explanation").className = "explanation";
+
+            $("explanation").innerHTML =
+                `<strong>用白話說</strong>${event.explain}`;
+
+            $("afterChallenge").hidden = true;
+
+            if (state.blocked) {
+                const attack = attackNow();
+
+                $("title").textContent = attack.title;
+                $("narration").textContent = attack.reason;
+
+                $("mainBadge").className = "badge bad";
+                $("mainBadge").textContent = "BLOCKED";
+
+                $("explanation").className = "explanation bad";
+
+                $("explanation").innerHTML = `
+      <strong>✕ 目前開機路徑已被拒絕</strong>
+      ${attack.explanation}
+      <br><br>
+      控制權仍在 ${devices[state.owner].name}，
+      被拒絕的元件沒有執行。
+      <br>
+      真實平台也可能改走受信任的恢復路徑。
+    `;
+
+                $("afterChallenge").hidden = false;
+            }
+
+            if (state.finished && !state.blocked) {
+                $("title").textContent = "信任鏈建立完成";
+
+                $("narration").textContent =
+                    "從硬體信任根到作業系統核心，每一次必要的授權檢查，都發生在交出控制權之前。";
+
+                $("mainBadge").className = "badge ok";
+                $("mainBadge").textContent = "TRUSTED";
+
+                $("explanation").className = "explanation ok";
+
+                $("explanation").innerHTML = `
+      <strong>✓ OS 核心已取得控制權</strong>
+      這條開機路徑符合本例的信任政策。
+      但合法簽署不等於程式一定沒有漏洞。
+      <br><br>
+      現在可以選擇攻擊情境，
+      或進入五題安全判斷挑戰。
+    `;
+
+                $("afterChallenge").hidden = false;
+            }
+        }
+
+        /* ==========================================================
+           12. TIMELINE AND PLAYBACK CONTROLS
+           ========================================================== */
+
+        function renderTimeline() {
+            const total = elapsedTotal();
+
+            const percent = state.duration > 0
+                ? clamp(total / state.duration * 100, 0, 100)
+                : 0;
+
+            $("progress").style.width = percent + "%";
+
+            $("track").setAttribute(
+                "aria-valuenow",
+                String(Math.round(percent))
+            );
+
+            $("time").textContent =
+                `${timeString(total)} / ${timeString(state.duration)}`;
+
+            $("progress").style.background =
+                state.blocked
+                    ? "var(--red)"
+                    : state.finished
+                        ? "var(--green)"
+                        : "linear-gradient(90deg,#2881dc,var(--cyan))";
+
+            $("timelineLabel").textContent =
+                state.blocked
+                    ? "ROUTE DENIED"
+                    : state.finished
+                        ? "BOOT COMPLETE"
+                        : "BOOT SEQUENCE";
+        }
+
+        function renderControls() {
+            $("play").textContent =
+                state.finished
+                    ? "▶ 再播放"
+                    : state.playing
+                        ? "Ⅱ 暫停"
+                        : "▶ 播放";
+
+            $("step").disabled = state.finished;
+        }
+
+        function renderAll(force = false) {
+            if (!state.route.length) return;
+
+            const key = [
+                state.mode,
+                state.index,
+                state.eventComplete,
+                state.playing,
+                state.blocked,
+                state.finished
+            ].join("-");
+
+            if (force || key !== renderKey) {
+                renderKey = key;
+
+                renderChapters();
+                renderStory();
+                renderScene();
+                renderCheckList();
+                renderEvidence();
+                renderControls();
+            }
+
+            renderTimeline();
+            renderControlOrb();
+        }
+
+        /* ==========================================================
+           13. MEASURED BOOT
+        
+           Visibility is independent of measurement and authorization.
+           No artificial attack result is derived from TPM state.
+           ========================================================== */
+
+        function renderMeasurements() {
+            const panel = $("events");
+
+            panel.innerHTML = "";
+
+            if (!state.measuredEvents.length) {
+                const line = document.createElement("div");
+
+                line.textContent = "等待本模型選定的量測事件…";
+
+                panel.appendChild(line);
+            }
+
+            state.measuredEvents.forEach((event, index) => {
+                const line = document.createElement("div");
+
+                line.textContent =
+                    `${pad(index + 1)}  ${event.name}`;
+
+                panel.appendChild(line);
+            });
+
+            panel.scrollTop = panel.scrollHeight;
+
+            $("pcrCount").textContent =
+                state.measuredEvents.length + " 次";
+        }
+
+        $("measurementToggle").addEventListener("click", () => {
+            const grid = $("measureGrid");
+
+            grid.hidden = !grid.hidden;
+
+            $("measurementToggle").textContent =
+                grid.hidden ? "顯示紀錄" : "隱藏紀錄";
+
+            $("measurementToggle").setAttribute(
+                "aria-expanded",
+                String(!grid.hidden)
+            );
+        });
+
+        /* ==========================================================
+           14. INCIDENT EFFECT
+           ========================================================== */
+
+        function triggerIncident(attack) {
+            clearTimeout(incidentTimer);
+
+            const impact = $("impact");
+            const cinema = $("cinema");
+            const shock = $("shockwave");
+
+            impact.classList.remove("hit");
+            cinema.classList.remove("shake");
+            shock.classList.remove("fire");
+
+            void cinema.offsetWidth;
+
+            if (!reducedMotion) {
+                impact.classList.add("hit");
+                cinema.classList.add("shake");
+                shock.classList.add("fire");
+            }
+
+            $("incidentReason").textContent = attack.reason;
+            $("incident").hidden = false;
+
+            incidentTimer = setTimeout(() => {
+                $("incident").hidden = true;
+
+                impact.classList.remove("hit");
+                cinema.classList.remove("shake");
+                shock.classList.remove("fire");
+            }, 2600);
+        }
+
+        /* ==========================================================
+           15. SHARED MODAL
+           ========================================================== */
+
+        function openDialog(title, content, kicker = "TECHNICAL NOTES") {
+            const dialog = $("dialog");
+
+            if (!dialog.open) {
+                modalResume = state.playing;
+                state.playing = false;
+                renderAll(true);
+            }
+
+            $("dialogTitle").textContent = title;
+            $("dialogKicker").textContent = kicker;
+            $("dialogContent").innerHTML = content;
+
+            if (!dialog.open) dialog.showModal();
+
+            dialog.scrollTop = 0;
+        }
+
+        function showChapter(index) {
+            const chapter = chapters[index];
+
+            openDialog(
+                `${pad(index + 1)}｜${chapter.name}`,
+                chapter.detail,
+                chapter.code
+            );
+        }
+
+        $("closeDialog").addEventListener("click", () => {
+            $("dialog").close();
+        });
+
+        $("dialog").addEventListener("close", () => {
+            if (modalNextAction) {
+                const action = modalNextAction;
+
+                modalNextAction = null;
+                modalResume = false;
+
+                action();
+                return;
+            }
+
+            if (modalResume && !state.finished) {
+                state.playing = true;
+            }
+
+            modalResume = false;
+
+            lastFrame = performance.now();
+            renderAll(true);
+        });
+
+        $("dialog").addEventListener("click", event => {
+            const dialog = $("dialog");
+
+            if (event.target !== dialog) return;
+
+            const r = dialog.getBoundingClientRect();
+
+            if (
+                event.clientX < r.left ||
+                event.clientX > r.right ||
+                event.clientY < r.top ||
+                event.clientY > r.bottom
+            ) {
+                dialog.close();
+            }
+        });
+
+        $("detailBtn").addEventListener("click", () => {
+            showChapter(eventNow().chapter);
+        });
+
+        /* ==========================================================
+           16. INTERACTIVE KEY MANAGEMENT DIAGRAM
+           ========================================================== */
+
+        const keyNotes = {
+            PK: `
+    <strong class="cyan">PK｜Platform Key</strong>
+    <p>
+      表示平台所有權與高層管理授權。
+      在正常的認證變數管理模型中，
+      PK 的相應授權可用來管理 KEK，
+      也能依適用規則授權安全資料庫更新。
+    </p>
+    <p>
+      它不是本例中直接用來決定某份 OS Loader
+      是否能執行的映像信任資料庫。
+    </p>
+  `,
+
+            KEK: `
+    <strong class="cyan">KEK｜Key Exchange Key</strong>
+    <p>
+      代表獲授權更新映像安全資料庫的管理金鑰。
+      適用更新由相應私鑰授權簽署，
+      再由平台驗證更新是否獲准。
+    </p>
+    <p>
+      KEK 的管理角色與映像授權角色不能混為一談。
+    </p>
+  `,
+
+            db: `
+    <strong class="green">db｜允許資料庫</strong>
+    <p>
+      包含受信任的憑證、映像雜湊等授權項目。
+      某些映像可以靠符合允許的雜湊取得授權，
+      不一定都必須使用同一種憑證鏈。
+    </p>
+  `,
+
+            dbx: `
+    <strong class="red">dbx｜禁止資料庫</strong>
+    <p>
+      包含遭禁止的映像雜湊、憑證，
+      或規範定義的適用撤銷項目。
+      本例中，符合適用禁止條件的載入器會遭拒絕，
+      即使其原有簽章仍然有效。
+    </p>
+  `
+        };
+
+        function showKeys() {
+            openDialog(
+                "PK、KEK、db、dbx 的關係",
+                `
+      <h3>管理權限，不等於執行授權</h3>
+
+      <p>
+        點選任一個方塊，查看它真正負責的工作。
+      </p>
+
+      <div class="keydiagram">
+
+        <div class="kicker">MANAGEMENT PLANE</div>
+
+        <br>
+
+        <button class="keybox" data-key="PK">
+          <strong>PK · Platform Key</strong><br>
+          平台所有權與管理授權
+        </button>
+
+        <div class="keyarrow">↓ 授權管理 KEK</div>
+
+        <button class="keybox" data-key="KEK">
+          <strong>KEK · Key Exchange Key</strong><br>
+          安全資料庫更新授權
+        </button>
+
+        <div class="keyarrow">
+          ↓ 授權更新 db / dbx
+        </div>
+
+        <div class="keypair">
+          <button class="keybox allow" data-key="db">
+            <strong>db</strong><br>
+            允許的項目
+          </button>
+
+          <button class="keybox deny" data-key="dbx">
+            <strong>dbx</strong><br>
+            禁止的項目
+          </button>
+        </div>
+
+        <div class="keyarrow">
+          ↑ PK 也可依適用規則直接授權資料庫更新
+        </div>
+
+        <hr style="border:0;border-top:1px solid #31506b;margin:18px 0">
+
+        <div class="kicker">IMAGE AUTHORIZATION</div>
+
+        <div class="keyarrow">
+          UEFI 依照 db / dbx 評估映像政策
+        </div>
+
+        <div class="keybox">
+          UEFI Option ROM / OS Loader<br>
+          ALLOW 或 DENY
+        </div>
+
+      </div>
+
+      <div id="keyExplanation" aria-live="polite">
+        ${keyNotes.PK}
+      </div>
+
+      <div class="notice">
+        這是正常認證更新關係的概念圖，
+        未展開 Setup Mode、User Mode、
+        實體在場要求、平台管理介面及其他模式差異。
+        簽署更新所需的私鑰不等於儲存在安全變數中的公開資料。
+      </div>
+
+      <div class="notice">
+        熔絲中的信任根公鑰摘要，
+        與 UEFI Secure Boot 的 PK 屬於不同責任層次，
+        不應假設它們是同一把金鑰。
+      </div>
+    `,
+                "KEY MANAGEMENT / IMAGE POLICY"
+            );
+
+            $("dialogContent")
+                .querySelectorAll("[data-key]")
+                .forEach(button => {
+
+                    button.addEventListener("click", () => {
+                        $("keyExplanation").innerHTML =
+                            keyNotes[button.dataset.key];
+                    });
+                });
+        }
+
+        /* ==========================================================
+           17. EDUCATIONAL ARTICLES
+           ========================================================== */
+
+        function showHash() {
+            openDialog(
+                "雜湊、簽章與完整性",
+                `
+      <h3>Hash：比較資料指紋</h3>
+
+      <p>
+        雜湊函數把輸入資料映射成摘要。
+        相同資料產生相同摘要；
+        不同資料通常會產生不同摘要。
+      </p>
+
+      <code class="formula">H(PublicKey A) = 8A31…D02F
+H(PublicKey B) = 42BC…81E9
+
+Trusted reference = 8A31…D02F</code>
+
+      <p>
+        只有當參考摘要本身可信時，
+        比對才具備預期的安全意義。
+        一般雜湊並不能單獨證明資料來源。
+      </p>
+
+      <h3>Digital Signature：驗證受授權的簽署</h3>
+
+      <code class="formula">Signature = Sign(PrivateKey, Message)
+
+Verify(PublicKey, Message, Signature)
+  → VALID or INVALID</code>
+
+      <p>
+        在驗證公鑰已受到信任、
+        所有必要政策皆成立的前提下，
+        簽章驗證可以確認訊息符合授權簽署與完整性要求。
+      </p>
+
+      <h3>Signed Manifest：兩種檢查如何合作？</h3>
+
+      <code class="formula">1. Verify Manifest signature
+   → VALID
+
+2. Read authenticated expected digest
+   → A81C…72F0
+
+3. Hash the actual image
+   → A81C…72F0
+
+4. Compare
+   → MATCH</code>
+
+      <p>
+        如果只有實際映像被改動，
+        Manifest 簽章仍可能正確，
+        但實際內容與受保護摘要的比對會失敗。
+      </p>
+
+      <div class="notice">
+        真實映像簽署格式可能不同。
+        例如 UEFI 映像驗證使用的受保護內容範圍，
+        不能一概簡化成任意檔案的完整原始位元組。
+        本例使用 Signed Manifest 作為韌體驗證模型。
+      </div>
+    `,
+                "HASH COMPARISON / DIGITAL SIGNATURE"
+            );
+        }
+
+        function showMeasured() {
+            openDialog(
+                "驗證開機與量測開機",
+                `
+      <h3 class="green">Verified Boot｜守門員</h3>
+
+      <p>
+        它回答：「這個元件符合執行政策嗎？」
+      </p>
+
+      <code class="formula">Evaluate security policy
+
+PASS → Execute
+FAIL → Deny or trusted recovery</code>
+
+      <h3 class="violet">Measured Boot｜行車紀錄器</h3>
+
+      <p>
+        它回答：「這一次開機量測到了什麼？」
+      </p>
+
+      <code class="formula">digest = H(MeasuredComponent)
+
+PCR_new = H(PCR_old || digest)</code>
+
+      <p>
+        || 代表資料串接。
+        每一次 Extend 都會把新的量測納入 PCR 狀態，
+        因此量測的內容與順序都可能影響最終結果。
+      </p>
+
+      <h3>Event Log 不等於 PCR</h3>
+
+      <ul>
+        <li>
+          Event Log：平台維護的量測事件、摘要與相關描述。
+        </li>
+        <li>
+          PCR：TPM 保存的累積量測狀態。
+        </li>
+      </ul>
+
+      <p>
+        驗證者可以依適用規則利用 Event Log
+        重建預期量測狀態，並與可信取得的 PCR 證據比對。
+      </p>
+
+      <h3>遠端證明與其他安全政策</h3>
+
+      <p>
+        遠端系統可以依適用的證明程序取得 TPM 量測證據，
+        再依自己的政策判斷裝置狀態是否符合要求。
+      </p>
+
+      <p>
+        其他機制也可以讓特定金鑰釋放條件與 PCR 狀態相關。
+        這些額外政策可以限制後續操作，
+        但不是單純的量測動作自行阻止開機元件執行。
+      </p>
+
+      <div class="notice">
+        本動畫示意一個具有可用量測服務的參考平台。
+        選定元件在獲授權後、開始執行前產生量測事件。
+        真實的量測者、時序、PCR 分配與事件數量依平台而異。
+        也可能對未獲放行的候選元件留下量測紀錄。
+      </div>
+
+      <div class="notice">
+        畫面上的「隱藏紀錄」只改變顯示方式，
+        不會關閉信任鏈、清除事件或修改 TPM。
+      </div>
+    `,
+                "VERIFIED BOOT VS MEASURED BOOT"
+            );
+        }
+
+        function showLimits() {
+            openDialog(
+                "參考模型與真實電腦",
+                `
+      <h3>這不是所有 PC 共用的固定流程</h3>
+
+      <p>
+        本動畫把硬體信任根、平台韌體驗證、
+        UEFI Secure Boot 與作業系統核心驗證，
+        整合成一條便於理解的參考信任鏈。
+      </p>
+
+      <h3>參考平台的明確假設</h3>
+
+      <ul>
+        <li>
+          具有不可修改的 Boot ROM，
+          以及受硬體保護的公鑰摘要。
+        </li>
+        <li>
+          初始韌體及後續韌體採 Signed Manifest 模型。
+        </li>
+        <li>
+          具有受保護最低安全版本的防降版機制。
+        </li>
+        <li>
+          UEFI Secure Boot 已啟用並正常配置。
+        </li>
+        <li>
+          OS Loader 會依作業系統政策驗證核心。
+        </li>
+        <li>
+          參考平台具有可用的 TPM 量測服務。
+        </li>
+      </ul>
+
+      <h3>哪些部分經過簡化？</h3>
+
+      <ul>
+        <li>CPU 與安全處理器可能存在不同啟動路徑。</li>
+        <li>初始化流程可能包含更多韌體階段與驅動程式。</li>
+        <li>韌體的簽章格式、信任鏈與授權範圍可能不同。</li>
+        <li>真實 UEFI 映像授權還涉及格式與政策細節。</li>
+        <li>量測事件並非必然與驗證事件一一對應。</li>
+        <li>某些 OS 可能將載入器與核心包裝成不同映像架構。</li>
+      </ul>
+
+      <h3>驗證失敗一定無法開機嗎？</h3>
+
+      <p>
+        不一定。真實平台可以拒絕某個映像、
+        停用特定裝置、改用其他受信任開機項目，
+        或啟動獲授權的復原流程。
+      </p>
+
+      <p>
+        本動畫為了強調安全決策，
+        統一停止目前展示的開機路徑。
+      </p>
+
+      <h3>安全開機不是完整的系統安全保證</h3>
+
+      <p>
+        安全開機不能保證所有合法簽署元件沒有漏洞，
+        也不能取代金鑰保護、修補程式、
+        版本管理、撤銷資料更新與執行期安全機制。
+      </p>
+
+      <div class="notice">
+        教學值、雜湊、診斷代碼及量測次數皆為示意資料。
+        本程式未實作或測試任何真實平台的安全機制。
+      </div>
+    `,
+                "ASSUMPTIONS / PLATFORM DIFFERENCES"
+            );
+        }
+
+        $("keyBtn").addEventListener("click", showKeys);
+        $("policyBtn").addEventListener("click", showKeys);
+        $("hashBtn").addEventListener("click", showHash);
+        $("measuredBtn").addEventListener("click", showMeasured);
+        $("limitsBtn").addEventListener("click", showLimits);
+        $("platformBtn").addEventListener("click", showLimits);
+
+        /* ==========================================================
+           18. CHALLENGE
+        
+           Five fixed educational judgement cases.
+           No interaction with real firmware or security settings.
+           ========================================================== */
+
+        const questions = [
+            {
+                title: "第一關｜能驗證簽章的公鑰",
+                situation:
+                    "候選韌體提供了一把能驗證其 Manifest 簽章的公鑰。但這把公鑰的雜湊與硬體熔絲的參考值不同。依本例的先後順序，哪一項檢查最先拒絕它？",
+
+                evidence: [
+                    "Fuse.KeyHash = 8A31…D02F",
+                    "CandidateKeyHash = 42BC…81E9"
+                ],
+
+                choices: [
+                    "Manifest 數位簽章驗證",
+                    "硬體信任根的公鑰雜湊比對",
+                    "韌體安全版本號政策",
+                    "UEFI dbx 映像撤銷政策"
+                ],
+
+                answer: 1,
+
+                explanation:
+                    "公鑰本身必須先具有可信來源。即使候選公鑰能驗證相應簽章，它也不能因此取代硬體預先接受的信任金鑰。",
+
+                mode: "swap"
+            },
+
+            {
+                title: "第二關｜有效的清單，不符的內容",
+
+                situation:
+                    "後續韌體採用 Signed Manifest。Manifest 的數位簽章仍然有效，但實際韌體映像與清單中的預期摘要不同。哪一項檢查會直接揭露這個差異？",
+
+                evidence: [
+                    "Manifest signature = VALID",
+                    "Expected digest = A81C…72F0",
+                    "Actual digest = 93BD…115E"
+                ],
+
+                choices: [
+                    "確認 Manifest 簽章是否有效",
+                    "確認簽署憑證是否屬於 KEK",
+                    "比對實際映像摘要與受簽署清單",
+                    "檢查平台最低安全版本"
+                ],
+
+                answer: 2,
+
+                explanation:
+                    "Manifest 未被修改，因此簽章可以仍然有效。實際映像不符合受保護的描述，會在映像內容完整性比對時被拒絕。",
+
+                mode: "tamper"
+            },
+
+            {
+                title: "第三關｜真品也可能太舊",
+
+                situation:
+                    "一份舊韌體具有正確公鑰、有效 Manifest 簽章，以及與清單相符的映像內容。它的安全版本號低於平台最低要求。哪項機制負責拒絕它？",
+
+                evidence: [
+                    "Signature = VALID",
+                    "Image digest = MATCH",
+                    "Authenticated SVN = 3",
+                    "Protected Minimum SVN = 5"
+                ],
+
+                choices: [
+                    "平台 Anti-rollback 版本政策",
+                    "Manifest 簽章驗證",
+                    "UEFI db 的一般映像授權",
+                    "TPM PCR Extend 本身"
+                ],
+
+                answer: 0,
+
+                explanation:
+                    "完整性與來源授權成立，不代表安全版本符合要求。本例具有獨立防降版政策，因此拒絕 SVN 3 的舊版韌體。",
+
+                mode: "rollback"
+            },
+
+            {
+                title: "第四關｜授權遭到撤銷",
+
+                situation:
+                    "某 OS Loader 的簽章仍有效，也原本能由 db 建立授權。但其簽署憑證符合本例的 dbx 禁止項目，且沒有適用例外。結果如何？",
+
+                evidence: [
+                    "Signature = VALID",
+                    "Authorization under db = YES",
+                    "Applicable dbx denial = YES"
+                ],
+
+                choices: [
+                    "只要 db 原本信任該憑證，就必須允許執行",
+                    "改由 PK 直接驗證載入器簽章後允許執行",
+                    "只要 PCR 仍有量測紀錄，就可以繼續",
+                    "依 dbx 撤銷政策拒絕該載入器"
+                ],
+
+                answer: 3,
+
+                explanation:
+                    "密碼學上的簽章有效性與目前的授權政策是不同問題。適用的 dbx 禁止項目會讓本例載入器遭到拒絕。",
+
+                mode: "revoked"
+            },
+
+            {
+                title: "第五關｜紀錄不等於阻擋",
+
+                situation:
+                    "假設只有 Measured Boot 負責量測元件，沒有 Verified Boot，也沒有任何其他依 PCR 狀態限制執行的政策。量測到與預期不同的元件時，哪個描述最正確？",
+
+                evidence: [
+                    "Measurement = ENABLED",
+                    "Execution enforcement = NONE",
+                    "Additional PCR policy = NONE"
+                ],
+
+                choices: [
+                    "PCR Extend 自動拒絕不符合預期的元件",
+                    "元件可能繼續執行，但留下不同的累積量測狀態",
+                    "TPM 自動將該元件加入 UEFI dbx",
+                    "Event Log 會直接撤銷映像的數位簽章"
+                ],
+
+                answer: 1,
+
+                explanation:
+                    "量測會影響累積 PCR 狀態並產生相關紀錄，但單純量測不提供執行授權判斷。其他安全機制可以使用量測證據作後續決策。",
+
+                mode: null
+            }
+        ];
+
+        let quizIndex = 0;
+        let quizScore = 0;
+        let quizAnswered = false;
+        let missed = [];
+
+        function startQuiz() {
+            quizIndex = 0;
+            quizScore = 0;
+            quizAnswered = false;
+            missed = [];
+
+            renderQuiz();
+        }
+
+        function renderQuiz() {
+            if (quizIndex >= questions.length) {
+                renderScore();
+                return;
+            }
+
+            quizAnswered = false;
+
+            const q = questions[quizIndex];
+
+            openDialog(
+                "讓你當攻擊者",
+                `
+      <div class="quiz-status">
+        MISSION ${pad(quizIndex + 1)} / ${pad(questions.length)}
+        　·　SCORE ${quizScore}
+      </div>
+
+      <h3>${q.title}</h3>
+
+      <p>${q.situation}</p>
+
+      <code class="formula">${q.evidence.join("\n")}</code>
+
+      <div class="quiz-options" id="quizOptions">
+        ${q.choices.map((choice, index) => `
+          <button class="quiz-option" data-index="${index}">
+            <span class="mono cyan">
+              ${String.fromCharCode(65 + index)}.
+            </span>
+            ${choice}
+          </button>
+        `).join("")}
+      </div>
+
+      <div id="quizFeedback" aria-live="polite"></div>
+
+      <div class="quiz-actions">
+        <button class="btn primary" id="quizNext" hidden>
+          ${quizIndex === questions.length - 1
+                    ? "查看成績 →"
+                    : "下一關 →"}
+        </button>
+      </div>
+
+      <div class="notice">
+        這是固定模擬案例的安全判斷挑戰。
+        你的任務是預測哪一項安全機制會生效。
+      </div>
+    `,
+                "SECURITY JUDGEMENT CHALLENGE"
+            );
+
+            $("quizOptions")
+                .querySelectorAll("button")
+                .forEach(button => {
+                    button.addEventListener("click", () => {
+                        answerQuiz(Number(button.dataset.index));
+                    });
+                });
+
+            $("quizNext").addEventListener("click", () => {
+                quizIndex++;
+                renderQuiz();
+            });
+        }
+
+        function answerQuiz(choice) {
+            if (quizAnswered) return;
+
+            quizAnswered = true;
+
+            const question = questions[quizIndex];
+            const correct = question.answer === choice;
+
+            if (correct) {
+                quizScore++;
+            } else {
+                missed.push(quizIndex);
+            }
+
+            $("quizOptions")
+                .querySelectorAll("button")
+                .forEach((button, index) => {
+                    button.disabled = true;
+
+                    if (index === question.answer) {
+                        button.classList.add("correct");
+                    } else if (index === choice) {
+                        button.classList.add("wrong");
+                    }
+                });
+
+            $("quizFeedback").innerHTML = `
+    <div class="quiz-feedback">
+
+      <strong class="${correct ? "green" : "red"}">
+        ${correct ? "✓ 預測正確" : "✕ 這一道防線不同"}
+      </strong>
+
+      <p>${question.explanation}</p>
+
+      <div class="small">
+        目前答對：${quizScore} / ${quizIndex + 1}
+      </div>
+
+    </div>
+  `;
+
+            $("quizNext").hidden = false;
+        }
+
+        function renderScore() {
+            let message = "再走一次信任鏈，觀察不同的檢查。";
+
+            if (quizScore >= 3) {
+                message = "你已經掌握大部分的重要防線。";
+            }
+
+            if (quizScore === questions.length) {
+                message = "你已掌握信任鏈的核心概念！";
+            }
+
+            const review = missed.map(index => `
+    <button class="btn" data-review="${index}">
+      複習第 ${index + 1} 關
+    </button>
+  `).join("");
+
+            openDialog(
+                "任務完成",
+                `
+      <div class="score">${quizScore} / ${questions.length}</div>
+
+      <h3 style="text-align:center">${message}</h3>
+
+      <p>完成這趟旅程後，請記住五個問題：</p>
+
+      <ul>
+        <li>驗證所使用的公鑰，真的受到信任嗎？</li>
+        <li>實際映像內容，符合受保護的描述嗎？</li>
+        <li>安全版本，仍然符合最低要求嗎？</li>
+        <li>映像現在仍獲授權，而且沒有遭撤銷嗎？</li>
+        <li>正在進行的是執行驗證，還是單純量測？</li>
+      </ul>
+
+      ${missed.length
+                    ? `
+          <h3>建議複習</h3>
+          <div class="quiz-actions">${review}</div>
+        `
+                    : `
+          <div class="notice">
+            五題全部答對。
+            你已經能分辨信任來源、完整性、
+            版本政策、撤銷政策與量測紀錄的不同角色。
+          </div>
+        `
+                }
+
+      <div class="quiz-actions">
+
+        <button class="btn primary" id="retryQuiz">
+          ↻ 再挑戰一次
+        </button>
+
+        <button class="btn" id="returnJourney">
+          返回正常開機
+        </button>
+
+      </div>
+    `,
+                "MISSION COMPLETE"
+            );
+
+            $("retryQuiz").addEventListener("click", startQuiz);
+
+            $("returnJourney").addEventListener("click", () => {
+                modalNextAction = () => {
+                    resetSimulation("normal", true);
+                };
+
+                $("dialog").close();
+            });
+
+            $("dialogContent")
+                .querySelectorAll("[data-review]")
+                .forEach(button => {
+                    button.addEventListener("click", () => {
+                        const q = questions[Number(button.dataset.review)];
+
+                        if (q.mode) {
+                            modalNextAction = () => {
+                                resetSimulation(q.mode, true);
+                            };
+
+                            $("dialog").close();
+                        } else {
+                            showMeasured();
+                        }
+                    });
+                });
+        }
+
+        $("challengeBtn").addEventListener("click", startQuiz);
+        $("afterChallenge").addEventListener("click", startQuiz);
+
+        /* ==========================================================
+           19. EVENT LISTENERS
+           ========================================================== */
+
+        $("play").addEventListener("click", togglePlay);
+        $("step").addEventListener("click", singleStep);
+
+        $("replay").addEventListener("click", () => {
+            resetSimulation(state.mode, true);
+        });
+
+        $("speed").addEventListener("change", event => {
+            state.speed = Number(event.target.value);
+        });
+
+        document.querySelectorAll(".scenario").forEach(button => {
+            button.addEventListener("click", () => {
+                resetSimulation(button.dataset.mode, true);
+            });
+        });
+
+        document.addEventListener("keydown", event => {
+            if (introActive || $("dialog").open) return;
+
+            if (
+                event.altKey ||
+                event.ctrlKey ||
+                event.metaKey ||
+                event.repeat
+            ) return;
+
+            const active = document.activeElement;
+
+            if (["SELECT", "INPUT", "TEXTAREA"].includes(active.tagName)) {
+                return;
+            }
+
+            if (event.code === "Space" && active.tagName !== "BUTTON") {
+                event.preventDefault();
+                togglePlay();
+            }
+
+            if (event.code === "ArrowRight") {
+                event.preventDefault();
+                singleStep();
+            }
+        });
+
+        window.addEventListener("resize", resizeBackground);
+
+        document.addEventListener("visibilitychange", () => {
+            lastFrame = performance.now();
+            lastBackgroundTime = performance.now();
+        });
+
+        /* ==========================================================
+           20. INTRO AND ANIMATION LOOP
+           ========================================================== */
+
+        function finishIntro() {
+            if (!introActive) return;
+
+            introActive = false;
+            clearTimeout(introTimer);
+
+            $("intro").classList.add("leaving");
+            $("intro").inert = true;
+            $("intro").setAttribute("aria-hidden", "true");
+
+            $("app").inert = false;
+
+            setTimeout(() => {
+                $("intro").hidden = true;
+            }, reducedMotion ? 0 : 500);
+
+            resetSimulation("normal", !reducedMotion);
+
+            if (reducedMotion) {
+                drawBackground(performance.now());
+            }
+        }
+
+        $("skip").addEventListener("click", finishIntro);
+
+        let previousBackgroundDraw = 0;
+
+        function animationFrame(now) {
+            const dt = Math.min(
+                .08,
+                Math.max(0, (now - lastFrame) / 1000)
+            );
+
+            lastFrame = now;
+
+            if (!document.hidden) {
+
+                // Background may run at 30 fps to reduce mobile GPU work.
+                if (
+                    !reducedMotion &&
+                    now - previousBackgroundDraw >= 1000 / 30
+                ) {
+                    drawBackground(now);
+                    previousBackgroundDraw = now;
+                }
+
+                if (!introActive && !state.finished && state.playing) {
+                    updateSimulation(dt);
+                    renderAll();
+                }
+            }
+
+            requestAnimationFrame(animationFrame);
+        }
+
+        /* ==========================================================
+           21. INITIALIZATION
+           ========================================================== */
+
+        resizeBackground();
+
+        resetSimulation("normal", false);
+
+        introTimer = setTimeout(
+            finishIntro,
+            reducedMotion ? 450 : 2700
+        );
+
+        requestAnimationFrame(animationFrame);
+
+    </script>
+
+</body>
+
+</html>
